@@ -1,3 +1,7 @@
+2026-12-01 - 3.1.0.8 - Dalamud compatibility
+
+- **Updated Dalamud compatibility.** Rebuilt for Dalamud 15.0.4.2.
+
 2026-11-28 - 3.1.0.7 - On-demand interface resources
 
 - **Reduced interface memory use while windows are closed.** The plugin loads fonts and backdrop resources when needed and releases them when the last window closes.

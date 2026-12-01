@@ -99,11 +99,18 @@ jobs:
           from pathlib import Path
           manifest = json.loads((Path('artifact') / f"{os.environ['INTERNAL_NAME']}.json").read_text(encoding='utf-8-sig'))
           manifest = manifest[0] if isinstance(manifest, list) else manifest
-          notes = re.split(r'\n(?=\d{4}-\d{2}-\d{2} - )', Path('CHANGELOG.md').read_text(encoding='utf-8-sig').strip(), maxsplit=1)[0].strip()
-          if notes.splitlines()[0].split(' - ', 2)[1] != manifest['AssemblyVersion']:
-              raise SystemExit('Changelog version does not match the packaged plugin')
-          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
-              output.write(f"notes<<BOTOLOGY_RELEASE_NOTES\n{notes}\nBOTOLOGY_RELEASE_NOTES\n")
+          version = manifest["AssemblyVersion"]
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8-sig")
+          pattern = rf'(?ms)^\d{{4}}-\d{{2}}-\d{{2}} - {re.escape(version)}(?: - [^\r\n]+)?\r?\n(?P<body>.*?)(?=^\d{{4}}-\d{{2}}-\d{{2}} - |\Z)'
+          matches = list(re.finditer(pattern, changelog))
+          if len(matches) != 1 or not matches[0]["body"].strip():
+              raise SystemExit(f"Expected one dated changelog entry for {version}")
+          notes = matches[0][0].strip()
+          marker = "BOTOLOGY_RELEASE_NOTES"
+          if marker in notes.splitlines():
+              raise SystemExit("Release notes contain the output delimiter")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"notes<<{marker}\n{notes}\n{marker}\n")
           PY
 
       - name: Create Release
@@ -114,6 +121,7 @@ jobs:
           body: ${{ steps.get_version.outputs.notes }}
           draft: false
           prerelease: false
+          overwrite_files: false
           files: |
             artifact/latest.zip
             artifact/${{ env.INTERNAL_NAME }}.json
