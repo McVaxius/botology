@@ -876,6 +876,8 @@ public sealed partial class Plugin : IDalamudPlugin, IBotologyUi
             "/botology: open or toggle the main window.\n" +
             "/botology config: open settings.\n" +
             "/botology dtr: open global DTR manager.\n" +
+            "/bot dtron|dtroff: show or hide Botology's DTR entry.\n" +
+            "/bot dtronall|dtroffall: show or hide your loaded BotologyUpdates plugins' DTR entries.\n" +
             "/botology ws: reset Botology windows to 1,1.\n" +
             "/botology j: randomize Botology window positions.\n" +
             "/botology status: print the current summary to chat.\n" +
@@ -896,6 +898,21 @@ public sealed partial class Plugin : IDalamudPlugin, IBotologyUi
     private void OnCommand(string command, string arguments)
     {
         var trimmed = arguments.Trim();
+        if (trimmed.Equals("dtron", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("dtroff", StringComparison.OrdinalIgnoreCase))
+        {
+            Configuration.DtrBarEnabled = trimmed.Equals("dtron", StringComparison.OrdinalIgnoreCase);
+            Configuration.Save();
+            UpdateDtrBar();
+            return;
+        }
+
+        if (trimmed.Equals("dtronall", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Equals("dtroffall", StringComparison.OrdinalIgnoreCase))
+        {
+            SetCatalogDtrVisibility(trimmed.Equals("dtronall", StringComparison.OrdinalIgnoreCase));
+            return;
+        }
         if (trimmed.Equals("lock", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("unlock", StringComparison.OrdinalIgnoreCase))
         { Configuration.UiWindowsLocked = trimmed.Equals("lock", StringComparison.OrdinalIgnoreCase); Configuration.Save(); return; }
         if (trimmed.Equals("style on", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("styling on", StringComparison.OrdinalIgnoreCase)
@@ -947,6 +964,77 @@ public sealed partial class Plugin : IDalamudPlugin, IBotologyUi
         }
 
         ToggleMainUi();
+    }
+
+    private void SetCatalogDtrVisibility(bool visible)
+    {
+        var catalog = CaptureMasterCatalogEntries();
+        var plugins = PluginManagerBridge.CaptureSnapshot().Plugins;
+        var entries = CaptureDtrEntries();
+        var appliedEntries = new List<string[]>();
+        var failed = 0;
+
+        foreach (var plugin in plugins)
+        {
+            if (!plugin.IsLoaded)
+                continue;
+
+            var internalName = PluginSnapshot.Normalize(plugin.InternalName);
+            var ownedEntries = entries.Where(entry =>
+                ReferenceEquals(entry.OwnerPluginHandle, plugin.LocalPluginHandle)
+                || (entry.OwnerPluginHandle is null && internalName.Length > 0
+                    && (internalName == PluginSnapshot.Normalize(entry.OwnerManifestInternalName)
+                        || internalName == PluginSnapshot.Normalize(entry.OwnerInternalName)))).ToArray();
+            if (ownedEntries.Length == 0)
+                continue;
+
+            if (!catalog.Any(candidate => MatchesBulkDtrCatalog(plugin, candidate)))
+                continue;
+
+            if (plugin.CanToggleDtr && plugin.DtrBarEnabled != visible
+                && !PluginManagerBridge.TrySetDtrBarEnabled(plugin, visible, out var error))
+            {
+                Log.Warning("{DtrError}", error);
+                failed++;
+                continue;
+            }
+
+            var applied = true;
+            foreach (var item in ownedEntries)
+            {
+                if ((visible ? item.UserHidden : !plugin.CanToggleDtr && !item.UserHidden)
+                    && !DtrVisibilityBridge.TrySetUserVisible(item.Title, visible, out var message))
+                {
+                    Log.Warning("{DtrError}", message);
+                    applied = false;
+                }
+            }
+
+            if (applied)
+                appliedEntries.Add(ownedEntries.Select(item => item.Title).ToArray());
+            else
+                failed++;
+        }
+
+        nextAssessmentCheckUtc = DateTime.MinValue;
+        var updated = CaptureDtrEntries().ToDictionary(item => item.Title, item => item.EffectiveVisible, StringComparer.Ordinal);
+        var verified = appliedEntries.Count(titles => titles.All(title =>
+            updated.TryGetValue(title, out var shown) && shown == visible));
+        var incomplete = appliedEntries.Count - verified + failed;
+        PrintStatus($"DTR {(visible ? "on" : "off")} confirmed for {verified} loaded catalog plugin(s). Incomplete: {incomplete}.");
+    }
+
+    internal static bool MatchesBulkDtrCatalog(PluginRuntimeState plugin, PluginCatalogEntry entry)
+    {
+        if (!plugin.IsLoaded || entry.Id.Equals("bunny_farm_eureka", StringComparison.OrdinalIgnoreCase)
+            || entry.RepoUrl?.StartsWith("https://github.com/McVaxius/", StringComparison.OrdinalIgnoreCase) != true)
+            return false;
+
+        var internalName = PluginSnapshot.Normalize(plugin.InternalName);
+        return internalName.Length > 0
+            && entry.MatchTokens.Any(token => PluginSnapshot.Normalize(token) == internalName)
+            && (string.IsNullOrWhiteSpace(plugin.RepoUrl)
+                || string.Equals(plugin.RepoUrl.TrimEnd('/'), entry.RepoUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
     }
 
     private void HandleDtrCommand(string arguments)

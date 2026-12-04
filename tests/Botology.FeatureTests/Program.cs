@@ -57,6 +57,29 @@ if (args.FirstOrDefault() == "--confirmation-popups")
     return 0;
 }
 
+if (args.FirstOrDefault() == "--dtr-commands")
+{
+    var passed = CheckDtrCatalogScope();
+    Console.WriteLine(passed ? "Bulk DTR catalog scope passed." : "Bulk DTR catalog scope failed.");
+    return passed ? 0 : 1;
+}
+
+static bool CheckDtrCatalogScope()
+{
+    const string repoUrl = "https://github.com/McVaxius/Fixture";
+    var ownedEntry = new PluginCatalogEntry("fixture", "Tests", "Fixture", ["Fixture"], "", RepoUrl: repoUrl);
+    PluginRuntimeState Runtime(string internalName, bool loaded = true, string? repo = repoUrl)
+        => new(internalName, "Fixture", new Version(1, 0), loaded, false, repo, null, new object(), null, null, null);
+
+    return botology.Plugin.MatchesBulkDtrCatalog(Runtime("Fixture"), ownedEntry)
+        && botology.Plugin.MatchesBulkDtrCatalog(Runtime("Fixture", repo: null), ownedEntry)
+        && !botology.Plugin.MatchesBulkDtrCatalog(Runtime("UnrelatedInternal"), ownedEntry)
+        && !botology.Plugin.MatchesBulkDtrCatalog(Runtime("Fixture", loaded: false), ownedEntry)
+        && !botology.Plugin.MatchesBulkDtrCatalog(Runtime("Fixture", repo: "https://github.com/Other/Fixture"), ownedEntry)
+        && !botology.Plugin.MatchesBulkDtrCatalog(Runtime("Fixture"), ownedEntry with { RepoUrl = "https://github.com/Other/Fixture" })
+        && !botology.Plugin.MatchesBulkDtrCatalog(Runtime("Fixture"), ownedEntry with { Id = "bunny_farm_eureka" });
+}
+
 var failures = new List<string>();
 
 void Check(bool condition, string message)
@@ -101,6 +124,7 @@ var unrelatedEntry = new PluginCatalogEntry(
     "Unrelated Plugin",
     ["UnrelatedInternal"],
     "No notes configured.");
+Check(CheckDtrCatalogScope(), "Bulk DTR must be limited to loaded Aethertek catalog identities.");
 var newest = Release("newest", "affected");
 
 var disabledInstalledSnapshot = new PluginSnapshot([Runtime("AffectedInternal", "Affected Plugin", loaded: false)]);

@@ -130,9 +130,24 @@ public sealed partial class PluginManagerBridge
                 return false;
             }
 
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var instance = runtimeState.PluginInstance;
+            var save = configurationType.GetMethod("Save", flags, Type.EmptyTypes);
+            var saveConfig = instance?.GetType().GetMethod("SaveConfig", flags, Type.EmptyTypes);
+            if (save is null && saveConfig is null)
+            {
+                error = $"Could not persist DTR for {runtimeState.DisplayName}: no save method was found.";
+                return false;
+            }
+
             dtrProperty.SetValue(runtimeState.ConfigurationHandle, enabled);
-            configurationType.GetMethod("Save", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(runtimeState.ConfigurationHandle, null);
-            runtimeState.PluginInstance?.GetType().GetMethod("UpdateDtrBar", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.Invoke(runtimeState.PluginInstance, null);
+            if (save is not null)
+            {
+                save.Invoke(runtimeState.ConfigurationHandle, null);
+                instance?.GetType().GetMethod("UpdateDtrBar", flags, Type.EmptyTypes)?.Invoke(instance, null);
+            }
+            else
+                saveConfig!.Invoke(instance, null);
             return true;
         }
         catch (Exception ex)
