@@ -1,4 +1,6 @@
-## 2026-12-04 - DTR commands (3.1.0.9)
+2026-12-04 - 3.1.0.9 - DTR commands
+
+## Server info bar
 
 - **Added DTR commands.** Use `/bot dtron` or `/bot dtroff` to show or hide this plugin's server info bar entry.
 - **Added bulk DTR commands.** Use `/bot dtronall` or `/bot dtroffall` for your loaded BotologyUpdates plugins.
