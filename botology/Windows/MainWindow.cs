@@ -1004,6 +1004,13 @@ public sealed partial class MainWindow : PositionedWindow, IDisposable
         BotologyPresentation.LcarsHeader(UiText.T("Compatibility warning"));
         BotologyPresentation.LcarsOwnerFrame(1);
         MaterialText.TextWrapped(message);
+        var config = plugin.Configuration;
+        var disablePopups = config.DisablePopupWarnings;
+        if (UiGui.Checkbox("Disable popup warnings", ref disablePopups))
+        {
+            config.DisablePopupWarnings = disablePopups;
+            config.Save();
+        }
         if (UiGui.Button("OK"))
         {
             plugin.AcknowledgeBlockingAlert();

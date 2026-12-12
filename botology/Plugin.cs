@@ -95,6 +95,7 @@ public sealed partial class Plugin : IDalamudPlugin, IBotologyUi
     private DateTime nextAssessmentCheckUtc = DateTime.MinValue;
     private DateTime nextMasterCatalogCheckUtc = DateTime.MinValue;
     private string lastAssessmentFingerprint = string.Empty;
+    private string lastPopupAssessmentFingerprint = string.Empty;
     private string? pendingBlockingAlertMessage;
     private bool shouldOpenBlockingAlertPopup;
 
@@ -770,7 +771,8 @@ public sealed partial class Plugin : IDalamudPlugin, IBotologyUi
     public bool TryGetBlockingAlert(out string message, out bool shouldOpenPopup)
     {
         message = pendingBlockingAlertMessage ?? string.Empty;
-        shouldOpenPopup = shouldOpenBlockingAlertPopup && !string.IsNullOrWhiteSpace(pendingBlockingAlertMessage);
+        shouldOpenPopup = !Configuration.DisablePopupWarnings && shouldOpenBlockingAlertPopup
+            && !string.IsNullOrWhiteSpace(pendingBlockingAlertMessage);
         shouldOpenBlockingAlertPopup = false;
         return !string.IsNullOrWhiteSpace(pendingBlockingAlertMessage);
     }
@@ -1127,34 +1129,50 @@ public sealed partial class Plugin : IDalamudPlugin, IBotologyUi
         if (!Configuration.PluginEnabled)
             return;
 
-        var rows = CaptureRows();
+        UpdateAssessmentNotifications(CaptureRows());
+    }
+
+    private void UpdateAssessmentNotifications(IReadOnlyList<PluginAssessmentRow> rows)
+    {
         var alertRows = rows
             .Where(row => row.IsAssessable && !row.Ignored && row.Assessment.Severity != AssessmentSeverity.Green)
             .ToList();
 
-        var fingerprint = string.Join("|", alertRows.Select(row =>
-            $"{row.Entry.Id}:{row.Assessment.Severity}:{row.Assessment.Summary}"));
+        static string Fingerprint(IEnumerable<PluginAssessmentRow> alerts)
+            => string.Join("|", alerts.Select(row => $"{row.Entry.Id}:{row.Assessment.Severity}:{row.Assessment.Summary}"));
 
-        if (fingerprint == lastAssessmentFingerprint)
-            return;
-
-        lastAssessmentFingerprint = fingerprint;
-        if (alertRows.Count == 0)
-            return;
-
-        var message = FormatAlertSummary(alertRows);
-
-        if (Configuration.ToastNotifications)
-            ToastGui.ShowNormal(new SeString(new TextPayload(message)));
-
-        if (Configuration.OpenWindowOnAssessmentChange || Configuration.BlockingPopupNotifications)
-            mainWindow.IsOpen = true;
-
-        if (Configuration.BlockingPopupNotifications)
+        var fingerprint = Fingerprint(alertRows);
+        if (fingerprint != lastAssessmentFingerprint)
         {
-            pendingBlockingAlertMessage = message;
-            shouldOpenBlockingAlertPopup = true;
+            lastAssessmentFingerprint = fingerprint;
+            if (alertRows.Count > 0)
+            {
+                if (Configuration.ToastNotifications)
+                    ToastGui.ShowNormal(new SeString(new TextPayload(FormatAlertSummary(alertRows))));
+                if (Configuration.OpenWindowOnAssessmentChange)
+                    mainWindow.IsOpen = true;
+            }
         }
+
+        if (Configuration.DisablePopupWarnings)
+        {
+            lastPopupAssessmentFingerprint = string.Empty;
+            return;
+        }
+
+        var includeYellow = Configuration.BlockingPopupNotifications;
+        var popupRows = includeYellow ? alertRows : alertRows.Where(row => row.Assessment.Severity == AssessmentSeverity.Red);
+        var popupFingerprint = includeYellow ? fingerprint : Fingerprint(popupRows);
+        if (popupFingerprint == lastPopupAssessmentFingerprint)
+            return;
+
+        lastPopupAssessmentFingerprint = popupFingerprint;
+        if (popupFingerprint.Length == 0)
+            return;
+
+        pendingBlockingAlertMessage = FormatAlertSummary(popupRows.OrderByDescending(row => row.Assessment.Severity));
+        shouldOpenBlockingAlertPopup = true;
+        mainWindow.IsOpen = true;
     }
 
     private void SetupDtrBar()

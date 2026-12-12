@@ -1,3 +1,7 @@
+2026-12-12 - 3.1.0.11 - Red compatibility warnings
+
+- **Updated compatibility alerts.** Red assessments open an acknowledgement popup when detected. You can disable popups from the warning itself and re-enable them in Settings.
+
 2026-12-12 - 3.1.0.10 - Dalamud compatibility
 
 - **Updated Dalamud compatibility.** Rebuilt for Dalamud 15.0.4.3.

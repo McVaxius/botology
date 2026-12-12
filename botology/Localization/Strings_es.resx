@@ -75,7 +75,8 @@
   <data name="XLSettings Server Info Bar" xml:space="preserve"><value>Barra de información XLSettings</value></data>
   <data name="Toast warnings on changes" xml:space="preserve"><value>Avisos emergentes al cambiar</value></data>
   <data name="Toast for catalog notes affecting installed plugins." xml:space="preserve"><value>Avisos para notas sobre plugins instalados.</value></data>
-  <data name="Popup box that requires OK" xml:space="preserve"><value>Ventana que requiere aceptar</value></data>
+  <data name="Disable popup warnings" xml:space="preserve"><value>Desactivar avisos emergentes</value></data>
+  <data name="Show popups for yellow warnings too" xml:space="preserve"><value>Mostrar también avisos emergentes para las alertas amarillas</value></data>
   <data name="Open the plugin window on changes" xml:space="preserve"><value>Abrir ventana al cambiar</value></data>
   <data name="Open main window on load" xml:space="preserve"><value>Abrir ventana al cargar</value></data>
   <data name="Enable periodic master catalog checks" xml:space="preserve"><value>Comprobar catálogo maestro periódicamente</value></data>

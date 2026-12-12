@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using botology.Models;
 using botology.Services;
@@ -57,6 +58,7 @@ internal static class CompatibilityFeedbackTests
         Require(bounded.StartsWith("6 non-green plugin entries:", StringComparison.Ordinal) && bounded.Contains("Fixture 3", StringComparison.Ordinal)
             && !bounded.Contains("Fixture 4", StringComparison.Ordinal) && bounded.EndsWith(" ...", StringComparison.Ordinal),
             "Alert details must retain the existing four-row bound and total count.");
+        CheckAssessmentPopups(loadedRow, missingRow, many, Require);
 
         foreach (var language in UiText.Languages)
         {
@@ -118,5 +120,60 @@ internal static class CompatibilityFeedbackTests
             Require(!BotologyCatalog.FallbackEntries.Any(item => item.Id == seal.Id), "Do not create a duplicate compiled SealBreaker row.");
         }
         return (checks, failures);
+    }
+
+    private static void CheckAssessmentPopups(PluginAssessmentRow yellow, PluginAssessmentRow red,
+        PluginAssessmentRow[] yellowRows, Action<bool, string> require)
+    {
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var plugin = (botology.Plugin)RuntimeHelpers.GetUninitializedObject(typeof(botology.Plugin));
+        var configuration = new botology.Configuration { ToastNotifications = false };
+        var type = plugin.GetType();
+        type.GetField("<Configuration>k__BackingField", instance)!.SetValue(plugin, configuration);
+        using var text = new UiText("en", _ => throw new InvalidOperationException("The assessment must not draw."));
+        using var window = new MainWindow(plugin) { IsOpen = false };
+        type.GetField("uiText", instance)!.SetValue(plugin, text);
+        type.GetField("mainWindow", instance)!.SetValue(plugin, window);
+        var update = type.GetMethod("UpdateAssessmentNotifications", instance)!;
+        void Assess(params PluginAssessmentRow[] rows) => update.Invoke(plugin, [rows]);
+        red = red with { Assessment = red.Assessment with { Severity = AssessmentSeverity.Red } };
+
+        Assess(yellow, red with { Ignored = true }, red with { RuntimeState = null });
+        require(!window.IsOpen && !plugin.TryGetBlockingAlert(out _, out _), "Yellow, ignored and unloaded assessments do not open a default popup.");
+
+        Assess(yellow, red);
+        require(window.IsOpen && plugin.TryGetBlockingAlert(out var message, out var open) && open
+            && message.Contains(red.Entry.DisplayName, StringComparison.Ordinal)
+            && !message.Contains(yellow.Entry.DisplayName, StringComparison.Ordinal),
+            "Red assessments open the existing popup with the relevant explanation.");
+        plugin.AcknowledgeBlockingAlert();
+        window.IsOpen = false;
+
+        Assess(red);
+        require(!window.IsOpen && !plugin.TryGetBlockingAlert(out _, out _), "Removing a yellow warning does not redisplay acknowledged red assessments.");
+        Assess(yellow);
+        Assess(red);
+        require(plugin.TryGetBlockingAlert(out _, out open) && open, "A red assessment can warn again after it clears.");
+        plugin.AcknowledgeBlockingAlert();
+
+        configuration.BlockingPopupNotifications = true;
+        Assess([.. yellowRows, red]);
+        require(plugin.TryGetBlockingAlert(out message, out open) && open
+            && message.Contains(red.Entry.DisplayName, StringComparison.Ordinal)
+            && message.Contains(yellowRows[0].Entry.DisplayName, StringComparison.Ordinal),
+            "The optional yellow popup includes red assessments before the four-row limit.");
+        plugin.AcknowledgeBlockingAlert();
+        window.IsOpen = false;
+
+        configuration.DisablePopupWarnings = true;
+        Assess(red);
+        require(!window.IsOpen && !plugin.TryGetBlockingAlert(out _, out _), "Disabling popups suppresses red warnings even with yellow popups enabled.");
+        var saved = JsonSerializer.Deserialize<botology.Configuration>(JsonSerializer.Serialize(configuration));
+        require(saved?.DisablePopupWarnings == true && saved.BlockingPopupNotifications,
+            "The saved opt-out retains the yellow warning preference.");
+        configuration.DisablePopupWarnings = false;
+        Assess(red);
+        require(window.IsOpen && plugin.TryGetBlockingAlert(out _, out open) && open,
+            "Re-enabling popups warns about a red assessment that is still present.");
     }
 }

@@ -75,7 +75,8 @@
   <data name="XLSettings Server Info Bar" xml:space="preserve"><value>Bilah informasi server XLSettings</value></data>
   <data name="Toast warnings on changes" xml:space="preserve"><value>Notifikasi peringatan saat berubah</value></data>
   <data name="Toast for catalog notes affecting installed plugins." xml:space="preserve"><value>Notifikasi catatan katalog yang memengaruhi plugin terpasang.</value></data>
-  <data name="Popup box that requires OK" xml:space="preserve"><value>Jendela pop-up yang memerlukan OK</value></data>
+  <data name="Disable popup warnings" xml:space="preserve"><value>Nonaktifkan pop-up peringatan</value></data>
+  <data name="Show popups for yellow warnings too" xml:space="preserve"><value>Tampilkan pop-up juga untuk peringatan kuning</value></data>
   <data name="Open the plugin window on changes" xml:space="preserve"><value>Buka jendela plugin saat berubah</value></data>
   <data name="Open main window on load" xml:space="preserve"><value>Buka jendela utama saat dimuat</value></data>
   <data name="Enable periodic master catalog checks" xml:space="preserve"><value>Aktifkan pemeriksaan katalog utama berkala</value></data>

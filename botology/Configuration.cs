@@ -53,6 +53,7 @@ public sealed class Configuration : IPluginConfiguration
     public string DtrIconDisabled { get; set; } = "\uE04C";
     public bool ToastNotifications { get; set; } = true;
     public bool ToastOnMasterCatalogChange { get; set; } = true;
+    public bool DisablePopupWarnings { get; set; }
     public bool BlockingPopupNotifications { get; set; } = false;
     public bool OpenWindowOnAssessmentChange { get; set; } = false;
     public bool OpenMainWindowOnLoad { get; set; } = false;

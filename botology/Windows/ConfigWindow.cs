@@ -134,8 +134,15 @@ public sealed class ConfigWindow : PositionedWindow, IDisposable
             cfg.Save();
         }
 
+        var disablePopups = cfg.DisablePopupWarnings;
+        if (UiGui.Checkbox("Disable popup warnings", ref disablePopups))
+        {
+            cfg.DisablePopupWarnings = disablePopups;
+            cfg.Save();
+        }
+
         var popupNotifications = cfg.BlockingPopupNotifications;
-        if (UiGui.Checkbox("Popup box that requires OK", ref popupNotifications))
+        if (UiGui.Checkbox("Show popups for yellow warnings too###Popup box that requires OK", ref popupNotifications))
         {
             cfg.BlockingPopupNotifications = popupNotifications;
             cfg.Save();
