@@ -1,3 +1,7 @@
+2026-12-12 - 3.1.0.10 - Dalamud compatibility
+
+- **Updated Dalamud compatibility.** Rebuilt for Dalamud 15.0.4.3.
+
 2026-12-04 - 3.1.0.9 - DTR commands
 
 ## Server info bar
