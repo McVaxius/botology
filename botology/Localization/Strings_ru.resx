@@ -425,4 +425,25 @@
   <data name="Light colour 3" xml:space="preserve"><value>Цвет света 3</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Контраст выделения</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Делает элементы управления и состояния выделения более заметными.</value></data>
+  <data name="Wizards" xml:space="preserve"><value>Мастера</value></data>
+  <data name="Plugin wizards" xml:space="preserve"><value>Мастера плагинов</value></data>
+  <data name="Search wizards" xml:space="preserve"><value>Поиск мастеров</value></data>
+  <data name="{0} setup" xml:space="preserve"><value>Настройка {0}</value></data>
+  <data name="Recommended" xml:space="preserve"><value>Рекомендуется</value></data>
+  <data name="Missing" xml:space="preserve"><value>Отсутствует</value></data>
+  <data name="Copy repo" xml:space="preserve"><value>Копировать репозиторий</value></data>
+  <data name="Copied" xml:space="preserve"><value>Скопировано</value></data>
+  <data name="No additional plugins listed." xml:space="preserve"><value>Дополнительные плагины не указаны.</value></data>
+  <data name="Duty automation" xml:space="preserve"><value>Автоматизация заданий</value></data>
+  <data name="Deep dungeon automation" xml:space="preserve"><value>Автоматизация глубоких подземелий</value></data>
+  <data name="Combat automation" xml:space="preserve"><value>Автоматизация боя</value></data>
+  <data name="Combat provider" xml:space="preserve"><value>Боевой плагин</value></data>
+  <data name="PvP automation" xml:space="preserve"><value>Автоматизация PvP</value></data>
+  <data name="Map travel" xml:space="preserve"><value>Переход к картам сокровищ</value></data>
+  <data name="Character rotation" xml:space="preserve"><value>Смена персонажей</value></data>
+  <data name="AutoRetainer integration" xml:space="preserve"><value>Интеграция с AutoRetainer</value></data>
+  <data name="AutoDuty + GodMod setup" xml:space="preserve"><value>Настройка AutoDuty + GodMod</value></data>
+  <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>Настройка AutoDuty + BossMod Reborn</value></data>
+  <data name="ADS + GodMod setup" xml:space="preserve"><value>Настройка ADS + GodMod</value></data>
+  <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>Настройка ADS + BossMod Reborn</value></data>
 </root>

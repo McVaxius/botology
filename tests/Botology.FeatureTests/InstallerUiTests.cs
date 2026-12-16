@@ -1180,6 +1180,85 @@ internal static class InstallerUiTests
         Console.WriteLine("Native installer checks passed in "+checkedLanguages.Count+" locales and "+checkedCases+" size/density/scale/theme cases: cards/table, folded rail reflow, clickable unadded details, pin changes and side-effect-free browsing.");
     }
 
+    internal static void CheckPluginWizards()
+    {
+        const string suiteFeed = InstallerCatalog.DefaultPinnedRepository;
+        var installedNames = new[] { "MOGTOME", "ADS", "GodMod", "vnavmesh", "XASlave", "FrenRider", "DPS" };
+        var installed = installedNames.Select(name => new InstallerInstalledPlugin(
+            new PluginRuntimeState(name, name, new Version(1, 0), true, false, null, null, new object(), null, null, null),
+            suiteFeed, "Loaded")).ToArray();
+        var snapshot = InstallerCatalog.Merge(new([], [], installed, true, false), [], [], []);
+        var mogtome = PluginWizards.Plugins.Single(wizard => wizard.InternalName == "MOGTOME");
+        var nativeSetup = PluginWizards.SetupFor(mogtome, snapshot);
+        if (!nativeSetup.Required.Select(p => p.InternalName).SequenceEqual(["ADS", "GodMod", "vnavmesh", "XASlave", "YesAlready"])
+            || !nativeSetup.Recommended.Select(p => p.InternalName).SequenceEqual(["BMRVariantLoader", "FrenRider", "DPS"]))
+            throw new Exception("The MOGTOME wizard did not select the installed ADS and GodMod stack.");
+        var altSnapshot = InstallerCatalog.Merge(new([], [], installed.Where(p => p.Runtime.InternalName is not ("ADS" or "GodMod"))
+            .Append(new(new PluginRuntimeState("AutoDuty", "AutoDuty", new Version(1, 0), true, false, null, null,
+                new object(), null, null, null), suiteFeed, "Loaded")).ToArray(), true, false), [], [], []);
+        var alt = PluginWizards.SetupFor(mogtome, altSnapshot);
+        if (!alt.Required.Take(3).Select(p => p.InternalName).SequenceEqual(["AutoDuty", "BossModReborn", "BMRVariantLoader"]))
+            throw new Exception("The MOGTOME wizard lost the AutoDuty and BossMod Reborn + GMC setup.");
+        if (PluginWizards.Repository(snapshot, nativeSetup.Required.Last()) != "https://love.puni.sh/ment.json")
+            throw new Exception("YesAlready must copy the known plugin feed, not a project page.");
+
+        foreach (var compact in new[] { false, true })
+        {
+            using var host = new NativeTestContext(1200, 820, 1, "en");
+            using var icon = new BotologyOriginalIcon(host);
+            using var text = new UiText("en", host.PushFont);
+            var backend = new SnapshotUi(true, 0x1CC9E6, "en") { Installer = snapshot };
+            using var main = new MainWindow(backend);
+            var bounds = new Dictionary<string, (Vector2 Min, Vector2 Max)>();
+            main.MeasureBounds = (id, min, max) => bounds[id] = (min, max);
+            var theme = BotologyPresentation.Theme(0x1CC9E6);
+            theme.Motion.Enabled = false;
+            void Draw()
+            {
+                using var locale = text.Enter();
+                using var material = MaterialTheme.Push(theme, 1, MaterialStyleMode.ColorsOnly);
+                using var geometry = BotologyPresentation.PushHostGeometry(1, compact);
+                using var chrome = MaterialWindowChrome.Push();
+                main.PreDraw();
+                ImGui.SetNextWindowPos(Vector2.Zero);
+                ImGui.SetNextWindowSize(new Vector2(800, 640));
+                var open = true;
+                ImGui.Begin(main.WindowName, ref open, main.Flags | ImGuiWindowFlags.NoSavedSettings);
+                main.Draw();
+                ImGui.End();
+                main.PostDraw();
+            }
+
+            void Settle()
+            {
+                for (var i = 0; i < 3; i++) { bounds.Clear(); host.Frame(Draw); }
+            }
+
+            void Click(string id)
+            {
+                var rect = bounds[id];
+                host.Click((rect.Min + rect.Max) / 2, Draw);
+                Settle();
+            }
+
+            Settle();
+            Click("nav-Wizards");
+            typeof(MainWindow).GetField("wizardSearch", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .SetValue(main, "mogtome");
+            Settle();
+            if (!bounds.ContainsKey("wizard-MOGTOME") || bounds.ContainsKey("wizard-ADS"))
+                throw new Exception("Wizards search did not select only the matching plugin.");
+            Click("wizard-MOGTOME");
+            if (!bounds.ContainsKey("wizard-copy-YesAlready") || !bounds.ContainsKey("wizard-copy-BMRVariantLoader")
+                || bounds.ContainsKey("wizard-copy-ADS"))
+                throw new Exception("The dependency popup did not gate copy actions on missing plugins.");
+            Click("wizard-close");
+            if (bounds.ContainsKey("wizard-copy-YesAlready") || backend.Actions.Count != 0)
+                throw new Exception("The wizard did not close cleanly or dispatched an installer action.");
+        }
+        Console.WriteLine("Plugin wizard checks passed: native navigation, search, missing and installed actions, close, and alternate setups.");
+    }
+
     internal static unsafe void CheckUpdateAll(bool lcars)
     {
         using var host=new NativeTestContext(1200,960,1,"en");

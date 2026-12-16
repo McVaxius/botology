@@ -425,4 +425,25 @@
   <data name="Light colour 3" xml:space="preserve"><value>조명 색상 3</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>강조 대비</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>컨트롤과 선택 상태를 더 쉽게 구분할 수 있게 합니다.</value></data>
+  <data name="Wizards" xml:space="preserve"><value>마법사</value></data>
+  <data name="Plugin wizards" xml:space="preserve"><value>플러그인 마법사</value></data>
+  <data name="Search wizards" xml:space="preserve"><value>마법사 검색</value></data>
+  <data name="{0} setup" xml:space="preserve"><value>{0} 설정</value></data>
+  <data name="Recommended" xml:space="preserve"><value>권장</value></data>
+  <data name="Missing" xml:space="preserve"><value>미설치</value></data>
+  <data name="Copy repo" xml:space="preserve"><value>저장소 복사</value></data>
+  <data name="Copied" xml:space="preserve"><value>복사됨</value></data>
+  <data name="No additional plugins listed." xml:space="preserve"><value>추가 플러그인이 표시되어 있지 않습니다.</value></data>
+  <data name="Duty automation" xml:space="preserve"><value>임무 자동화</value></data>
+  <data name="Deep dungeon automation" xml:space="preserve"><value>딥 던전 자동화</value></data>
+  <data name="Combat automation" xml:space="preserve"><value>전투 자동화</value></data>
+  <data name="Combat provider" xml:space="preserve"><value>전투 제공자</value></data>
+  <data name="PvP automation" xml:space="preserve"><value>PvP 자동화</value></data>
+  <data name="Map travel" xml:space="preserve"><value>보물 지도 이동</value></data>
+  <data name="Character rotation" xml:space="preserve"><value>캐릭터 순환</value></data>
+  <data name="AutoRetainer integration" xml:space="preserve"><value>AutoRetainer 연동</value></data>
+  <data name="AutoDuty + GodMod setup" xml:space="preserve"><value>AutoDuty + GodMod 설정</value></data>
+  <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>AutoDuty + BossMod Reborn 설정</value></data>
+  <data name="ADS + GodMod setup" xml:space="preserve"><value>ADS + GodMod 설정</value></data>
+  <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>ADS + BossMod Reborn 설정</value></data>
 </root>

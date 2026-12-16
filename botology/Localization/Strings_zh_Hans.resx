@@ -425,4 +425,25 @@
   <data name="Light colour 3" xml:space="preserve"><value>灯光颜色 3</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>高亮对比度</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>使控件和选中状态更易于区分。</value></data>
+  <data name="Wizards" xml:space="preserve"><value>向导</value></data>
+  <data name="Plugin wizards" xml:space="preserve"><value>插件向导</value></data>
+  <data name="Search wizards" xml:space="preserve"><value>搜索向导</value></data>
+  <data name="{0} setup" xml:space="preserve"><value>{0} 设置</value></data>
+  <data name="Recommended" xml:space="preserve"><value>推荐</value></data>
+  <data name="Missing" xml:space="preserve"><value>未安装</value></data>
+  <data name="Copy repo" xml:space="preserve"><value>复制仓库</value></data>
+  <data name="Copied" xml:space="preserve"><value>已复制</value></data>
+  <data name="No additional plugins listed." xml:space="preserve"><value>未列出其他插件。</value></data>
+  <data name="Duty automation" xml:space="preserve"><value>副本自动化</value></data>
+  <data name="Deep dungeon automation" xml:space="preserve"><value>深层迷宫自动化</value></data>
+  <data name="Combat automation" xml:space="preserve"><value>战斗自动化</value></data>
+  <data name="Combat provider" xml:space="preserve"><value>战斗插件</value></data>
+  <data name="PvP automation" xml:space="preserve"><value>PvP 自动化</value></data>
+  <data name="Map travel" xml:space="preserve"><value>藏宝图移动</value></data>
+  <data name="Character rotation" xml:space="preserve"><value>角色轮换</value></data>
+  <data name="AutoRetainer integration" xml:space="preserve"><value>AutoRetainer 集成</value></data>
+  <data name="AutoDuty + GodMod setup" xml:space="preserve"><value>AutoDuty + GodMod 设置</value></data>
+  <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>AutoDuty + BossMod Reborn 设置</value></data>
+  <data name="ADS + GodMod setup" xml:space="preserve"><value>ADS + GodMod 设置</value></data>
+  <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>ADS + BossMod Reborn 设置</value></data>
 </root>

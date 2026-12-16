@@ -425,4 +425,25 @@
   <data name="Light colour 3" xml:space="preserve"><value>ライトの色 3</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>ハイライトのコントラスト</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>コントロールや選択状態をより見分けやすくします。</value></data>
+  <data name="Wizards" xml:space="preserve"><value>ウィザード</value></data>
+  <data name="Plugin wizards" xml:space="preserve"><value>プラグインウィザード</value></data>
+  <data name="Search wizards" xml:space="preserve"><value>ウィザードを検索</value></data>
+  <data name="{0} setup" xml:space="preserve"><value>{0} のセットアップ</value></data>
+  <data name="Recommended" xml:space="preserve"><value>推奨</value></data>
+  <data name="Missing" xml:space="preserve"><value>未導入</value></data>
+  <data name="Copy repo" xml:space="preserve"><value>リポジトリをコピー</value></data>
+  <data name="Copied" xml:space="preserve"><value>コピー済み</value></data>
+  <data name="No additional plugins listed." xml:space="preserve"><value>追加プラグインの記載はありません。</value></data>
+  <data name="Duty automation" xml:space="preserve"><value>コンテンツの自動化</value></data>
+  <data name="Deep dungeon automation" xml:space="preserve"><value>ディープダンジョンの自動化</value></data>
+  <data name="Combat automation" xml:space="preserve"><value>戦闘の自動化</value></data>
+  <data name="Combat provider" xml:space="preserve"><value>戦闘プロバイダー</value></data>
+  <data name="PvP automation" xml:space="preserve"><value>PvP の自動化</value></data>
+  <data name="Map travel" xml:space="preserve"><value>地図への移動</value></data>
+  <data name="Character rotation" xml:space="preserve"><value>キャラクター切り替え</value></data>
+  <data name="AutoRetainer integration" xml:space="preserve"><value>AutoRetainer 連携</value></data>
+  <data name="AutoDuty + GodMod setup" xml:space="preserve"><value>AutoDuty + GodMod のセットアップ</value></data>
+  <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>AutoDuty + BossMod Reborn のセットアップ</value></data>
+  <data name="ADS + GodMod setup" xml:space="preserve"><value>ADS + GodMod のセットアップ</value></data>
+  <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>ADS + BossMod Reborn のセットアップ</value></data>
 </root>

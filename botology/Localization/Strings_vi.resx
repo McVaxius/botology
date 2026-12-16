@@ -423,5 +423,26 @@
   <data name="Light colour 3" xml:space="preserve"><value>Màu ánh sáng 3</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Độ tương phản khi làm nổi bật</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Làm cho các thành phần điều khiển và trạng thái chọn dễ phân biệt hơn.</value></data>
+  <data name="Wizards" xml:space="preserve"><value>Trình hướng dẫn</value></data>
+  <data name="Plugin wizards" xml:space="preserve"><value>Trình hướng dẫn plugin</value></data>
+  <data name="Search wizards" xml:space="preserve"><value>Tìm trình hướng dẫn</value></data>
+  <data name="{0} setup" xml:space="preserve"><value>Thiết lập {0}</value></data>
+  <data name="Recommended" xml:space="preserve"><value>Đề xuất</value></data>
+  <data name="Missing" xml:space="preserve"><value>Còn thiếu</value></data>
+  <data name="Copy repo" xml:space="preserve"><value>Sao chép kho</value></data>
+  <data name="Copied" xml:space="preserve"><value>Đã sao chép</value></data>
+  <data name="No additional plugins listed." xml:space="preserve"><value>Không liệt kê plugin bổ sung.</value></data>
+  <data name="Duty automation" xml:space="preserve"><value>Tự động hóa nhiệm vụ</value></data>
+  <data name="Deep dungeon automation" xml:space="preserve"><value>Tự động hóa hầm ngục sâu</value></data>
+  <data name="Combat automation" xml:space="preserve"><value>Tự động hóa chiến đấu</value></data>
+  <data name="Combat provider" xml:space="preserve"><value>Trình hỗ trợ chiến đấu</value></data>
+  <data name="PvP automation" xml:space="preserve"><value>Tự động hóa PvP</value></data>
+  <data name="Map travel" xml:space="preserve"><value>Di chuyển theo bản đồ kho báu</value></data>
+  <data name="Character rotation" xml:space="preserve"><value>Luân chuyển nhân vật</value></data>
+  <data name="AutoRetainer integration" xml:space="preserve"><value>Tích hợp AutoRetainer</value></data>
+  <data name="AutoDuty + GodMod setup" xml:space="preserve"><value>Thiết lập AutoDuty + GodMod</value></data>
+  <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>Thiết lập AutoDuty + BossMod Reborn</value></data>
+  <data name="ADS + GodMod setup" xml:space="preserve"><value>Thiết lập ADS + GodMod</value></data>
+  <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>Thiết lập ADS + BossMod Reborn</value></data>
 </root>
 

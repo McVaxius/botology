@@ -22,6 +22,7 @@ if (args.FirstOrDefault() == "--compatibility-feedback")
 
 if (args.FirstOrDefault() == "--installer-media") { InstallerMediaTests.Check(); await InstallerMediaTests.CheckOwnershipAsync(); return 0; }
 if (args.FirstOrDefault() == "--installer-ui") { InstallerUiTests.Check(args.Skip(1).ToArray()); return 0; }
+if (args.FirstOrDefault() == "--plugin-wizards") { InstallerUiTests.CheckPluginWizards(); return 0; }
 if (args.FirstOrDefault() == "--installer-update-all")
 {
     AethertekUI.Tests.BotologyUiSmoke.CheckPreferencesAndResources();

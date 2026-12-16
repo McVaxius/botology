@@ -1,3 +1,7 @@
+2026-12-16 - 3.1.0.12 - Plugin setup wizards
+
+- **Added plugin setup wizards.** Pick an Aethertek plugin under **Wizards** to see required and recommended plugins, check what is installed, and copy the repository URL for a missing dependency. Thanks to Miyulta for suggesting it.
+
 2026-12-12 - 3.1.0.11 - Red compatibility warnings
 
 - **Updated compatibility alerts.** Red assessments open an acknowledgement popup when detected. You can disable popups from the warning itself and re-enable them in Settings.

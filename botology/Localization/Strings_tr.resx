@@ -423,5 +423,26 @@
   <data name="Light colour 3" xml:space="preserve"><value>Işık rengi 3</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Vurgu kontrastı</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Denetimlerin ve seçim durumlarının daha belirgin görünmesini sağlar.</value></data>
+  <data name="Wizards" xml:space="preserve"><value>Sihirbazlar</value></data>
+  <data name="Plugin wizards" xml:space="preserve"><value>Eklenti sihirbazları</value></data>
+  <data name="Search wizards" xml:space="preserve"><value>Sihirbaz ara</value></data>
+  <data name="{0} setup" xml:space="preserve"><value>{0} kurulumu</value></data>
+  <data name="Recommended" xml:space="preserve"><value>Önerilen</value></data>
+  <data name="Missing" xml:space="preserve"><value>Eksik</value></data>
+  <data name="Copy repo" xml:space="preserve"><value>Depoyu kopyala</value></data>
+  <data name="Copied" xml:space="preserve"><value>Kopyalandı</value></data>
+  <data name="No additional plugins listed." xml:space="preserve"><value>Ek eklenti listelenmemiş.</value></data>
+  <data name="Duty automation" xml:space="preserve"><value>Görev otomasyonu</value></data>
+  <data name="Deep dungeon automation" xml:space="preserve"><value>Derin zindan otomasyonu</value></data>
+  <data name="Combat automation" xml:space="preserve"><value>Savaş otomasyonu</value></data>
+  <data name="Combat provider" xml:space="preserve"><value>Savaş sağlayıcısı</value></data>
+  <data name="PvP automation" xml:space="preserve"><value>PvP otomasyonu</value></data>
+  <data name="Map travel" xml:space="preserve"><value>Hazine haritası seyahati</value></data>
+  <data name="Character rotation" xml:space="preserve"><value>Karakter rotasyonu</value></data>
+  <data name="AutoRetainer integration" xml:space="preserve"><value>AutoRetainer entegrasyonu</value></data>
+  <data name="AutoDuty + GodMod setup" xml:space="preserve"><value>AutoDuty + GodMod kurulumu</value></data>
+  <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>AutoDuty + BossMod Reborn kurulumu</value></data>
+  <data name="ADS + GodMod setup" xml:space="preserve"><value>ADS + GodMod kurulumu</value></data>
+  <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>ADS + BossMod Reborn kurulumu</value></data>
 </root>
 

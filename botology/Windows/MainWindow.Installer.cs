@@ -129,7 +129,8 @@ public sealed partial class MainWindow
     private void DrawInstallerNavigation()
     {
         (string Label,MaterialIcon Icon)[] pages=[("Discover",MaterialIcon.Search),("Installed",MaterialIcon.Backpack),
-            ("Updates",MaterialIcon.Refresh),("Repositories",MaterialIcon.Database),("Compatibility",MaterialIcon.Shield)];
+            ("Updates",MaterialIcon.Refresh),("Repositories",MaterialIcon.Database),("Compatibility",MaterialIcon.Shield),
+            ("Wizards",MaterialIcon.Sparkle)];
         using var controls=MaterialControls.Push(InstallerControls());
         for(var i=0;i<pages.Length;i++)
         {
@@ -186,6 +187,15 @@ public sealed partial class MainWindow
         if(!BotologyPresentation.IsMaterial)
             MaterialCanvas.Surface(background,background+new Vector2(width,ImGui.GetContentRegionAvail().Y),MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.SurfaceContainerLowest,.8f)),
                 MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.Background,.65f)),0);
+        if (installerPage == "Wizards")
+        {
+            DrawInstallerNavigation();
+            DrawPluginWizards();
+            installerMedia?.EndFrame();
+            DrawBlockingAlertPopup();
+            FinalizePendingWindowPlacement();
+            return;
+        }
         var rail=line*(pinsExpanded?13:MaterialTheme.Current.IsLcars?3.25f:1.875f);
         using(var panel=InstallerSurface("InstallerPins",new(rail/s,ImGui.GetContentRegionAvail().Y/s),MaterialElevation.Lowest,padding:(pinsExpanded?metrics.Padding.X:line*.1f)/s,radius:0))
         DrawPinnedRail();
