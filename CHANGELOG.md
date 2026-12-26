@@ -1,3 +1,7 @@
+## Unreleased
+
+- Setup wizards now select the God Mod Companion Backend for GMC combat.
+
 2026-12-16 - 3.1.0.12 - Plugin setup wizards
 
 - **Added plugin setup wizards.** Pick an Aethertek plugin under **Wizards** to see required and recommended plugins, check what is installed, and copy the repository URL for a missing dependency. Thanks to Miyulta for suggesting it.

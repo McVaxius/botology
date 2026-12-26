@@ -24,7 +24,8 @@ internal static class PluginWizards
     private static readonly WizardPlugin AutoDuty = new("AutoDuty", "AutoDuty", "https://puni.sh/api/repository/erdelf");
     private static readonly WizardPlugin AutoRetainer = new("AutoRetainer", "AutoRetainer", PunishFeed);
     private static readonly WizardPlugin BossMod = new("BossMod", "BossMod", VeynFeed);
-    private static readonly WizardPlugin BossModReborn = new("BossModReborn", "BossMod Reborn", RebornFeed);
+    private static readonly WizardPlugin BossModReborn = new("GmcBossMod", "God Mod Companion Backend",
+        "https://raw.githubusercontent.com/McVaxius/BMRVariantLoader-Public/main/repo.json");
     private static readonly WizardPlugin GodMod = new("GodMod", "GodMod", null);
     private static readonly WizardPlugin Lifestream = new("Lifestream", "Lifestream", NightmareFeed);
     private static readonly WizardPlugin PandorasBox = new("PandorasBox", "Pandora's Box", PunishFeed);
