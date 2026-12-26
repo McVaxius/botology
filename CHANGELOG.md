@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Setup wizards now select the God Mod Companion Backend for GMC combat.
+- Setup wizards now point to God Mod Companion for its bundled combat backend.
 
 2026-12-16 - 3.1.0.12 - Plugin setup wizards
 

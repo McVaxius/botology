@@ -24,8 +24,6 @@ internal static class PluginWizards
     private static readonly WizardPlugin AutoDuty = new("AutoDuty", "AutoDuty", "https://puni.sh/api/repository/erdelf");
     private static readonly WizardPlugin AutoRetainer = new("AutoRetainer", "AutoRetainer", PunishFeed);
     private static readonly WizardPlugin BossMod = new("BossMod", "BossMod", VeynFeed);
-    private static readonly WizardPlugin BossModReborn = new("GmcBossMod", "God Mod Companion Backend",
-        "https://raw.githubusercontent.com/McVaxius/BMRVariantLoader-Public/main/repo.json");
     private static readonly WizardPlugin GodMod = new("GodMod", "GodMod", null);
     private static readonly WizardPlugin Lifestream = new("Lifestream", "Lifestream", NightmareFeed);
     private static readonly WizardPlugin PandorasBox = new("PandorasBox", "Pandora's Box", PunishFeed);
@@ -71,22 +69,22 @@ internal static class PluginWizards
     internal static WizardSetup SetupFor(WizardPlugin plugin, InstallerCatalogSnapshot snapshot)
     {
         var godMod = IsInstalled(snapshot, GodMod);
-        var combat = godMod ? GodMod : BossModReborn;
+        var combat = godMod ? GodMod : Gmc;
 
         return plugin.InternalName switch
         {
             "MOGTOME" => Mogtome(snapshot, godMod),
             "ADS" => new("Duty automation", [Vnavmesh], [FrenRider, Gmc]),
-            "DDuck" => new("Deep dungeon automation", [BossModReborn, Gmc], [Vnavmesh]),
-            "FrenRider" => new("Combat automation", godMod ? [GodMod] : [BossModReborn, Gmc], [Vnavmesh, Lifestream]),
-            "BMRVariantLoader" => new("Combat provider", [combat], []),
+            "DDuck" => new("Deep dungeon automation", [Gmc], [Vnavmesh]),
+            "FrenRider" => new("Combat automation", godMod ? [GodMod] : [Gmc], [Vnavmesh, Lifestream]),
+            "BMRVariantLoader" => new("Combat provider", [], []),
             "dad" => new("Duty automation", [FrenRider, Ads, Vnavmesh, XaDatabase, XaSlave,
                 IsInstalled(snapshot, BossMod) && !IsInstalled(snapshot, combat) ? BossMod : combat], []),
-            "mom" => new("PvP automation", [combat, Gmc, Vnavmesh], []),
+            "mom" => new("PvP automation", godMod ? [GodMod, Gmc, Vnavmesh] : [Gmc, Vnavmesh], []),
             "LootGoblin" => new("Map travel", [Lifestream, Vnavmesh], [Ads, XaDatabase]),
-            "Coppelia" => IsInstalled(snapshot, BossMod) && !IsInstalled(snapshot, BossModReborn)
+            "Coppelia" => IsInstalled(snapshot, BossMod) && !IsInstalled(snapshot, Gmc)
                 ? new("Combat automation", [FrenRider, Vnavmesh, BossMod], [Lifestream, QuestCompanion])
-                : new("Combat automation", [FrenRider, Vnavmesh, BossModReborn, Gmc], [Lifestream, QuestCompanion]),
+                : new("Combat automation", [FrenRider, Vnavmesh, Gmc], [Lifestream, QuestCompanion]),
             "QSTCompanion" => new("Character rotation", [AutoRetainer, IsInstalled(snapshot, Questionable) ? Questionable : WigglyQuest], []),
             "VERMAXION" => new("AutoRetainer integration", [AutoRetainer], []),
             "WigglyQuest" => new(null, [Vnavmesh, Lifestream, TextAdvance, QuestCombat(snapshot)], [PandorasBox, QuestCompanion]),
@@ -114,6 +112,6 @@ internal static class PluginWizards
         };
         return godMod
             ? new(description, [duty, GodMod, Vnavmesh, XaSlave, YesAlready], [Gmc, FrenRider, Dps])
-            : new(description, [duty, BossModReborn, Gmc, Vnavmesh, XaSlave, YesAlready], [FrenRider, Dps]);
+            : new(description, [duty, Gmc, Vnavmesh, XaSlave, YesAlready], [FrenRider, Dps]);
     }
 }

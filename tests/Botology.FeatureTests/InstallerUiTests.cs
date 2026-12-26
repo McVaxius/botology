@@ -1197,8 +1197,8 @@ internal static class InstallerUiTests
             .Append(new(new PluginRuntimeState("AutoDuty", "AutoDuty", new Version(1, 0), true, false, null, null,
                 new object(), null, null, null), suiteFeed, "Loaded")).ToArray(), true, false), [], [], []);
         var alt = PluginWizards.SetupFor(mogtome, altSnapshot);
-        if (!alt.Required.Take(3).Select(p => p.InternalName).SequenceEqual(["AutoDuty", "GmcBossMod", "BMRVariantLoader"]))
-            throw new Exception("The MOGTOME wizard lost the AutoDuty and BossMod Reborn + GMC setup.");
+        if (!alt.Required.Take(2).Select(p => p.InternalName).SequenceEqual(["AutoDuty", "BMRVariantLoader"]))
+            throw new Exception("The MOGTOME wizard lost the AutoDuty and GMC setup.");
         if (PluginWizards.Repository(snapshot, nativeSetup.Required.Last()) != "https://love.puni.sh/ment.json")
             throw new Exception("YesAlready must copy the known plugin feed, not a project page.");
 
