@@ -616,13 +616,13 @@ public sealed partial class MainWindow
             var draw=ImGui.GetWindowDrawList(); draw.PushClipRect(sourcePos,sourcePos+new Vector2(sourceWidth,lineHeight),true);
             MaterialText.AddText(draw,sourcePos,MaterialCanvas.Color(MaterialTheme.Current.Colors.OnSurfaceVariant),FitSourceLabel(entry.Repository.Name,sourceWidth)); draw.PopClipRect();
             ImGui.Dummy(new(sourceWidth,lineHeight));
-            if(ImGui.IsItemHovered()) MaterialText.SetTooltip(entry.Repository.Name+"\n"+entry.Repository.Url);
+            if(ImGui.IsItemHovered()) MaterialText.SetTooltip(RepositoryTooltip(entry.Repository));
             ImGui.SameLine(0,0);
             var pinned=pinnedSources.Contains(entry.Repository.Url);
             using(var pinControls=MaterialControls.Push(InstallerControls() with { Height=lineHeight,IconSize=lineHeight*.75f,Padding=Vector2.Zero }))
                 if(MaterialButton.IconButton("card-pin",MaterialIcon.Star,tonal:pinned,size:lineHeight/s)) plugin.ToggleRepositoryPin(entry.Repository.Url);
             MeasureBounds?.Invoke("card-pin-"+entry.Identity,ImGui.GetItemRectMin(),ImGui.GetItemRectMax());
-            if(ImGui.IsItemHovered()) MaterialText.SetTooltip(entry.Repository.Name+"\n"+entry.Repository.Url+"\n"+UiText.T(pinned?"Unpin repository":"Pin repository"));
+            if(ImGui.IsItemHovered()) MaterialText.SetTooltip(RepositoryTooltip(entry.Repository)+"\n"+UiText.T(pinned?"Unpin repository":"Pin repository"));
             var badgeY=sourceY+lineHeight+innerGap;
             ImGui.SetCursorPos(new(bodyX,badgeY));
             DrawEntryBadge(entry,cardWidth-2*inset,badgeHeight);
@@ -1003,19 +1003,22 @@ public sealed partial class MainWindow
                 MaterialText.TextWrapped(UiText.T("Loaded")+": "+UiText.T(entry.IsLoaded?"Yes":"No"));
                 MaterialText.TextWrapped(UiText.T("Version")+": "+(entry.Installed?.Runtime.Version.ToString()??entry.Manifest.Version));
                 MaterialText.TextWrapped(RepositoryState(entry.Repository));
-                if(InstallerCatalog.NormalizeRepository(entry.Manifest.ProjectUrl) is { } project && InstallerButton("Project website","profile-project",leading:MaterialIcon.Globe,textOnly:true)) plugin.OpenUrl(project);
+                if(InstallerCatalog.NormalizeRepository(entry.Manifest.ProjectUrl) is { } project && !RepositoryLinkResolver.IsCombatRebornRepository(project) && InstallerButton("Project website","profile-project",leading:MaterialIcon.Globe,textOnly:true)) plugin.OpenUrl(project);
                 if(entry.Compatibility?.Entry.DiscordUrl is { } discord && RepositoryLinkResolver.NormalizeDiscordUrl(discord) is { } safe && InstallerButton("Discord","profile-discord",leading:MaterialIcon.Discord,textOnly:true)) plugin.OpenUrl(safe);
                 ImGui.Separator();
                 using(UiText.Font(UiFontRole.BodyStrong)) MaterialText.Text(UiText.T("Repository"));
                 ImGui.PushTextWrapPos(0); MaterialText.TextColored(c.Primary,entry.Repository.Name); ImGui.PopTextWrapPos();
-                var feed=entry.Repository.Url;
-                var copySide=MaterialControls.Metrics.Height;
-                MaterialTextField.TextField("ProfileFeed",ref feed,width:Math.Max(1,ImGui.GetContentRegionAvail().X-copySide-8*s)/s,
-                    flags:ImGuiInputTextFlags.ReadOnly,maxLength:2048);
-                if(ImGui.IsItemHovered()) MaterialText.SetTooltip(entry.Repository.Url);
-                ImGui.SameLine(0,8*s);
-                if(MaterialButton.IconButton("profile-copy",MaterialIcon.Copy,size:copySide/s)) ImGui.SetClipboardText(entry.Repository.Url);
-                if(ImGui.IsItemHovered()) MaterialText.SetTooltip(UiText.T("Copy"));
+                if (!RepositoryLinkResolver.IsCombatRebornRepository(entry.Repository.Url))
+                {
+                    var feed = entry.Repository.Url;
+                    var copySide = MaterialControls.Metrics.Height;
+                    MaterialTextField.TextField("ProfileFeed", ref feed, width: Math.Max(1, ImGui.GetContentRegionAvail().X-copySide-8*s)/s,
+                        flags: ImGuiInputTextFlags.ReadOnly, maxLength: 2048);
+                    if (ImGui.IsItemHovered()) MaterialText.SetTooltip(feed);
+                    ImGui.SameLine(0, 8*s);
+                    if (MaterialButton.IconButton("profile-copy", MaterialIcon.Copy, size: copySide/s)) ImGui.SetClipboardText(feed);
+                    if (ImGui.IsItemHovered()) MaterialText.SetTooltip(UiText.T("Copy"));
+                }
                 if(!entry.Repository.IsAdded) MaterialText.TextWrapped(UiText.T("Adding a repository does not install its plugins."));
                 DrawRepositoryActions(entry.Repository);
                 ImGui.Separator(); DrawPluginActions(entry);
@@ -1312,6 +1315,11 @@ public sealed partial class MainWindow
         ImGui.SetCursorScreenPos(origin); ImGui.Dummy(size);
     }
     private static bool IsGif(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri) && uri.AbsolutePath.EndsWith(".gif",StringComparison.OrdinalIgnoreCase);
+    private static string RepositoryTooltip(InstallerRepository repository)
+        => RepositoryLinkResolver.IsCombatRebornRepository(repository.Url)
+            ? repository.Name
+            : repository.Name + "\n" + repository.Url;
+
     private static string RepositoryState(InstallerRepository repo)=>UiText.T(!repo.IsAdded?"Repository not added":!repo.IsEnabled?"Repository disabled":repo.Status is "Success" or ""?"Added":repo.Status);
     private static string EntryState(InstallerEntry entry)
     {

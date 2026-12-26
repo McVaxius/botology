@@ -1,6 +1,6 @@
-## Unreleased
+2026-12-26 - 3.2.0.0 - Combat setup guidance
 
-- Setup wizards now point to God Mod Companion for its bundled combat backend.
+- **Updated combat setup.** Setup wizards and the plugin catalog point to God Mod Companion. Botology no longer shares the Combat Reborn repository.
 
 2026-12-16 - 3.1.0.12 - Plugin setup wizards
 

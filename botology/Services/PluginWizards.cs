@@ -17,7 +17,6 @@ internal static class PluginWizards
     private static readonly WizardPlugin WigglyQuest = new("WigglyQuest", "WigglyQuest");
     private static readonly WizardPlugin QuestCompanion = new("QSTCompanion", "Questionable Companion");
 
-    private const string RebornFeed = "https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json";
     private const string NightmareFeed = "https://raw.githubusercontent.com/NightmareXIV/MyDalamudPlugins/main/pluginmaster.json";
     private const string PunishFeed = "https://love.puni.sh/ment.json";
     private const string VeynFeed = "https://puni.sh/api/repository/veyn";
@@ -28,7 +27,7 @@ internal static class PluginWizards
     private static readonly WizardPlugin Lifestream = new("Lifestream", "Lifestream", NightmareFeed);
     private static readonly WizardPlugin PandorasBox = new("PandorasBox", "Pandora's Box", PunishFeed);
     private static readonly WizardPlugin Questionable = new("Questionable", "Questionable", null);
-    private static readonly WizardPlugin RotationSolver = new("RotationSolver", "Rotation Solver Reborn", RebornFeed);
+    private static readonly WizardPlugin RotationSolver = new("RotationSolver", "Rotation Solver Reborn", null);
     private static readonly WizardPlugin TextAdvance = new("TextAdvance", "TextAdvance", NightmareFeed);
     private static readonly WizardPlugin Vnavmesh = new("vnavmesh", "vnavmesh", VeynFeed);
     private static readonly WizardPlugin Wrath = new("WrathCombo", "Wrath Combo", PunishFeed);
@@ -62,7 +61,8 @@ internal static class PluginWizards
             .Where(entry => !entry.Repository.IsOfficial
                 && string.Equals(entry.Manifest.InternalName, plugin.InternalName, StringComparison.OrdinalIgnoreCase))
             .Select(entry => InstallerCatalog.NormalizeRepository(entry.Repository.Url))
-            .Where(url => url is not null).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+            .Where(url => url is not null && !RepositoryLinkResolver.IsCombatRebornRepository(url))
+            .Distinct(StringComparer.Ordinal).Take(2).ToArray();
         return urls.Length == 1 ? urls[0] : null;
     }
 
@@ -95,9 +95,11 @@ internal static class PluginWizards
     }
 
     private static WizardPlugin QuestCombat(InstallerCatalogSnapshot snapshot)
-        => IsInstalled(snapshot, BossMod) ? BossMod
+        => IsInstalled(snapshot, GodMod) ? GodMod
+            : IsInstalled(snapshot, Gmc) ? Gmc
+            : IsInstalled(snapshot, BossMod) ? BossMod
             : IsInstalled(snapshot, Wrath) ? Wrath
-            : IsInstalled(snapshot, RotationSolver) ? RotationSolver : BossMod;
+            : IsInstalled(snapshot, RotationSolver) ? RotationSolver : Gmc;
 
     private static WizardSetup Mogtome(InstallerCatalogSnapshot snapshot, bool godMod)
     {
@@ -106,9 +108,9 @@ internal static class PluginWizards
         var description = (autoDuty, godMod) switch
         {
             (true, true) => "AutoDuty + GodMod setup",
-            (true, false) => "AutoDuty + BossMod Reborn setup",
+            (true, false) => "AutoDuty + God Mod Companion setup",
             (false, true) => "ADS + GodMod setup",
-            _ => "ADS + BossMod Reborn setup",
+            _ => "ADS + God Mod Companion setup",
         };
         return godMod
             ? new(description, [duty, GodMod, Vnavmesh, XaSlave, YesAlready], [Gmc, FrenRider, Dps])

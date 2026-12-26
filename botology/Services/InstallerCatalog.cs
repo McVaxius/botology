@@ -60,7 +60,7 @@ public static class InstallerCatalog
         AddSource(DefaultPinnedRepository);
         foreach (var entry in catalogEntries)
             foreach (var candidate in (entry.RepoJsonUrls ?? []).Append(entry.RepoJsonUrl ?? ""))
-                if (Source(candidate) is { } url) AddSource(url);
+                if (Source(candidate) is { } url && !RepositoryLinkResolver.IsCombatRebornRepository(url)) AddSource(url);
 
         var manifests = new Dictionary<string, InstallerManifest>(StringComparer.Ordinal);
         var hostIds = new HashSet<string>(StringComparer.Ordinal);

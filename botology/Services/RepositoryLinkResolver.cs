@@ -23,8 +23,16 @@ public static class RepositoryLinkResolver
             || host.EndsWith(".discordapp.com", StringComparison.OrdinalIgnoreCase) ? url : null;
     }
 
+    internal static bool IsCombatRebornRepository(string? url)
+        => Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri)
+            && (uri.Host.Equals("ffxiv-combatreborn.github.io", StringComparison.OrdinalIgnoreCase)
+                || (uri.Host is "github.com" or "www.github.com" or "raw.githubusercontent.com")
+                && Uri.UnescapeDataString(uri.AbsolutePath).StartsWith("/FFXIV-CombatReborn/", StringComparison.OrdinalIgnoreCase));
+
     public static string? ResolveRepoUrl(PluginAssessmentRow row)
-        => FirstNonEmpty(row.Entry.RepoUrl, row.RuntimeState?.RepoUrl);
+        => row.Entry.Id.Equals("bossmod_reborn", StringComparison.OrdinalIgnoreCase)
+            ? InstallerCatalog.DefaultPinnedRepository
+            : FirstShareableUrl(row.Entry.RepoUrl, row.RuntimeState?.RepoUrl);
 
     public static IReadOnlyList<string> ResolveRepoJsonUrls(PluginAssessmentRow row)
     {
@@ -45,6 +53,12 @@ public static class RepositoryLinkResolver
 
     private static bool TryResolveConcreteRepoJsonUrls(PluginAssessmentRow row, out string[] repoJsonUrls)
     {
+        if (row.Entry.Id.Equals("bossmod_reborn", StringComparison.OrdinalIgnoreCase))
+        {
+            repoJsonUrls = [InstallerCatalog.DefaultPinnedRepository];
+            return true;
+        }
+
         var resolvedUrls = new List<string>();
         AddIfUnique(resolvedUrls, row.Entry.RepoJsonUrls);
         AddIfUnique(resolvedUrls, row.Entry.RepoJsonUrl);
@@ -56,7 +70,7 @@ public static class RepositoryLinkResolver
             return true;
         }
 
-        if (TryBuildGitHubRepoJsonUrl(FirstNonEmpty(row.Entry.RepoUrl, row.RuntimeState?.RepoUrl), out var repoJsonUrl))
+        if (TryBuildGitHubRepoJsonUrl(ResolveRepoUrl(row), out var repoJsonUrl))
         {
             repoJsonUrls = [repoJsonUrl];
             return true;
@@ -66,11 +80,11 @@ public static class RepositoryLinkResolver
         return false;
     }
 
-    private static string? FirstNonEmpty(params string?[] values)
+    private static string? FirstShareableUrl(params string?[] values)
     {
         foreach (var value in values)
         {
-            if (!string.IsNullOrWhiteSpace(value))
+            if (!string.IsNullOrWhiteSpace(value) && !IsCombatRebornRepository(value))
                 return value;
         }
 
@@ -102,7 +116,7 @@ public static class RepositoryLinkResolver
 
     private static void AddIfUnique(List<string> values, string? candidate)
     {
-        if (string.IsNullOrWhiteSpace(candidate))
+        if (string.IsNullOrWhiteSpace(candidate) || IsCombatRebornRepository(candidate))
             return;
 
         var trimmed = candidate.Trim();

@@ -662,11 +662,11 @@
             "matchTokens": [
                 "BossModReborn"
             ],
-            "notes": "Ensure you are only using one rotation plugin at the same time. Pick one BossMod only.",
+            "notes": "Install God Mod Companion for its bundled Boss Mod Reborn backend. Use one combat provider at a time.",
             "description": "placeholder description",
-            "repoUrl": "https://github.com/FFXIV-CombatReborn/BossmodReborn",
+            "repoUrl": "https://aethertek.io/x.json",
             "repoJsonUrls": [
-                "https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json"
+                "https://aethertek.io/x.json"
             ],
             "ruleType": "bossmod_pair",
             "relatedIds": [
@@ -683,12 +683,8 @@
             ],
             "notes": "Ensure you are only using one rotation plugin at the same time.",
             "description": "placeholder description",
-            "repoUrl": "https://github.com/FFXIV-CombatReborn/RotationSolverReborn",
-            "repoJsonUrls": [
-                "https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json",
-                "https://raw.githubusercontent.com/FFXIV-CombatReborn/RotationSolverReborn/refs/heads/main/pluginmasterCN.json",
-                "https://raw.githubusercontent.com/FFXIV-CombatReborn/RotationSolverReborn/refs/heads/main/pluginmasterKR.json"
-            ],
+            "repoUrl": null,
+            "repoJsonUrls": [],
             "ruleType": "rotation_conflict"
         },
         {
@@ -727,8 +723,8 @@
             ],
             "notes": "Combat history/timeline utility. No conflicts identified from the audited feeds.",
             "description": "Configurable timeline display of all the actions you use.",
-            "repoUrl": "https://github.com/FFXIV-CombatReborn/ActionTimelineReborn",
-            "repoJsonUrl": "https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json"
+            "repoUrl": null,
+            "repoJsonUrl": null
         },
         {
             "id": "antiafkkick",
@@ -970,8 +966,8 @@
             ],
             "notes": "Camera utility. No conflicts identified from the audited feeds.",
             "description": "Easy zoom distance unlock and field-of-view control.",
-            "repoUrl": "https://github.com/FFXIV-CombatReborn/EasyZoomReborn",
-            "repoJsonUrl": "https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json"
+            "repoUrl": null,
+            "repoJsonUrl": null
         },
         {
             "id": "elitehacks",
