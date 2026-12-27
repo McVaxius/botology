@@ -72,10 +72,24 @@ public sealed partial class PluginManagerBridge
             return new InstallerInstalledPlugin(runtime, source, ReadString(local, "State"), dev,
                 ReadBool(local, "IsTesting"), ReadBool(local, "IsBanned"), ReadBool(local, "IsOutdated"),
                 manifest is not null && ReadBool(manifest, "ScheduledForDeletion"))
-            { UpdateApiLevel = update is null ? null : InstallerUpdateApiLevel(update) };
+            {
+                UpdateApiLevel = update is null ? null : InstallerUpdateApiLevel(update),
+                UpdateVersion = update is null ? null : ReadInstallerUpdateVersion(update),
+            };
         }).ToArray();
         return new(repos.Values.ToArray(), manifests, locals,
             ReadBool(manager, "PluginsReady") && ReadBool(manager, "ReposReady"), ReadBool(manager, "SafeMode"));
+    }
+
+    private static Version? ReadInstallerUpdateVersion(object update)
+    {
+        if (Version.TryParse(ReadString(update, "EffectiveVersion"), out var version))
+            return version;
+        if (Read(update, "UpdateManifest") is not { } manifest)
+            return null;
+        if (ReadBool(update, "UseTesting") && Version.TryParse(ReadString(manifest, "TestingAssemblyVersion"), out version))
+            return version;
+        return Version.TryParse(ReadString(manifest, "AssemblyVersion"), out version) ? version : null;
     }
 
     private static object? Read(object instance, string property)

@@ -301,6 +301,8 @@ internal static class BotologyUiSmoke
                     hindiDraft.GetType().GetField("Description")!.SetValue(hindiDraft,hindiDescription);
                 }
                 var dtr=new DtrManagerWindow(backend);
+                if (scenario.Window == "dtr")
+                    dtr.MeasureBounds = (name, min, max) => bounds[name] = (min, max);
                 var text=new UiText(language,host.PushFont);
                 var theme=BotologyPresentation.Theme(scenario.Accent,new() { Mode=lcars?MaterialColorMode.Lcars:MaterialColorMode.Auto });
                 if(lcars && scenario.Window=="settings")
@@ -368,6 +370,30 @@ internal static class BotologyUiSmoke
                     priorGeometry=geometry;
                 }
                 if(stableFrames<3) throw new InvalidOperationException("Window geometry did not settle: "+language+"/"+scenario.Name);
+                if (language == "en" && scenario.Window == "dtr" && !scenario.Empty)
+                {
+                    var count = bounds["live-count"];
+                    var settingsAction = bounds["server-info"];
+                    if (settingsAction.Min.X <= count.Max.X || settingsAction.Min.Y >= count.Max.Y
+                        || bounds["visibility-note"].Min.Y <= bounds["dtr-down-1"].Max.Y)
+                        throw new InvalidOperationException("DTR toolbar or visibility note left its intended row.");
+
+                    void ClickDtr(string label)
+                    {
+                        var target = bounds[label];
+                        host.Click((target.Min + target.Max) * .5f, Draw);
+                    }
+                    ClickDtr("dtr-up-0");
+                    ClickDtr("dtr-down-1");
+                    ClickDtr("dtr-show-1");
+                    ClickDtr("dtr-up-1");
+                    ClickDtr("server-info");
+                    if (!backend.Actions.SequenceEqual(new[] { "visibility", "move", "server-info" }))
+                        throw new InvalidOperationException("DTR toolbar or row controls did not dispatch their existing actions.");
+                    backend.Actions.Clear();
+                    ImGui.GetIO().AddMousePosEvent(-1000, -1000);
+                    host.Frame(Draw);
+                }
                 if(lcars && scenario.Window=="settings")
                 {
                     var tab=bounds["appearance-tab"];
@@ -558,7 +584,7 @@ internal static class BotologyUiSmoke
                         UiGui.Button("Native fixture action");feedbackButton=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f;
                         ImGui.BeginDisabled();UiGui.Button("Disabled fixture action");disabledButton=(ImGui.GetItemRectMin()+ImGui.GetItemRectMax())*.5f;ImGui.EndDisabled();
                         var actionList=ImGui.GetWindowDrawList();var firstVertex=actionList.VtxBuffer.Size;
-                        primaryAction.Invoke(actionOwner,["Install","lcars-primary-fixture",false,Vector2.Zero,MaterialIcon.None,MaterialIcon.None,true,false,true]);
+                        primaryAction.Invoke(actionOwner,["Install","lcars-primary-fixture",false,Vector2.Zero,MaterialIcon.None,MaterialIcon.None,true,false,true,true]);
                         var darkCaption=0;
                         for(var vertex=firstVertex;vertex<actionList.VtxBuffer.Size;vertex++)
                             if(actionList.VtxBuffer[vertex].Col==MaterialCanvas.Color(MaterialLcars.Background)) darkCaption++;
@@ -904,7 +930,15 @@ internal sealed class BotologyOriginalIcon : global::Dalamud.Interface.Textures.
         if(!png.ToArray().SequenceEqual(File.ReadAllBytes("Z:/botology/botology/images/icon.png")))
             throw new InvalidOperationException("Compiled Botology image differs from source.");
         png.Position=0;
-        var drawing=Assembly.LoadFrom("C:/Program Files/dotnet/shared/Microsoft.WindowsDesktop.App/10.0.5/System.Drawing.Common.dll");
+        var runtime = new DirectoryInfo(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory());
+        var desktop = new DirectoryInfo(Path.Combine(runtime.Parent!.Parent!.FullName, "Microsoft.WindowsDesktop.App"));
+        var majorVersion = Version.Parse(runtime.Name).Major;
+        var drawingPath = desktop.EnumerateDirectories()
+            .Where(directory => Version.TryParse(directory.Name, out var version) && version.Major == majorVersion)
+            .OrderByDescending(directory => Version.Parse(directory.Name))
+            .Select(directory => Path.Combine(directory.FullName, "System.Drawing.Common.dll"))
+            .First(File.Exists);
+        var drawing = Assembly.LoadFrom(drawingPath);
         var bitmapType=drawing.GetType("System.Drawing.Bitmap",true)!;
         using var bitmap=(IDisposable)Activator.CreateInstance(bitmapType,png)!;
         Width=(int)bitmapType.GetProperty("Width")!.GetValue(bitmap)!;Height=(int)bitmapType.GetProperty("Height")!.GetValue(bitmap)!;

@@ -1,3 +1,8 @@
+2026-12-26 - 3.2.0.1 - Discover and DTR Manager
+
+- **Updated Discover.** Filters fold away, plugin names open their profiles, and source and version move under the plugin name in narrower windows. Plugin state and row actions stay visible.
+- **Updated DTR Manager.** See the live entry count next to XLSettings, with visibility guidance below the list.
+
 2026-12-26 - 3.2.0.0 - Combat setup guidance
 
 - **Updated combat setup.** Setup wizards and the plugin catalog point to God Mod Companion. Botology no longer shares the Combat Reborn repository.

@@ -446,4 +446,8 @@
   <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>Configurazione di AutoDuty + BossMod Reborn</value></data>
   <data name="ADS + GodMod setup" xml:space="preserve"><value>Configurazione di ADS + GodMod</value></data>
   <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>Configurazione di ADS + BossMod Reborn</value></data>
+  <data name="Filters" xml:space="preserve"><value>Filtri</value></data>
+  <data name="Show controls Dalamud visibility. Plugin hidden entries remain hidden." xml:space="preserve"><value>Mostra controlla la visibilità in Dalamud. Le voci nascoste dal plugin rimangono nascoste.</value></data>
+  <data name="Plugin / source" xml:space="preserve"><value>Plugin / origine</value></data>
+  <data name="Repository / author" xml:space="preserve"><value>Repository / autore</value></data>
 </root>

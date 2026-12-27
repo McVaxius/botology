@@ -446,4 +446,8 @@
   <data name="AutoDuty + BossMod Reborn setup" xml:space="preserve"><value>AutoDuty + BossMod Reborn 设置</value></data>
   <data name="ADS + GodMod setup" xml:space="preserve"><value>ADS + GodMod 设置</value></data>
   <data name="ADS + BossMod Reborn setup" xml:space="preserve"><value>ADS + BossMod Reborn 设置</value></data>
+  <data name="Filters" xml:space="preserve"><value>筛选</value></data>
+  <data name="Show controls Dalamud visibility. Plugin hidden entries remain hidden." xml:space="preserve"><value>显示选项控制 Dalamud 中的可见性。插件隐藏的条目仍保持隐藏。</value></data>
+  <data name="Plugin / source" xml:space="preserve"><value>插件 / 来源</value></data>
+  <data name="Repository / author" xml:space="preserve"><value>仓库 / 作者</value></data>
 </root>

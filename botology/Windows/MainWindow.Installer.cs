@@ -25,6 +25,8 @@ public sealed partial class MainWindow
     private string? selectedInstaller, pendingRemoval, browseAnchor, highlightedInstaller;
     private int galleryIndex, previousColumns, installerSort;
     private bool pinsExpanded, tableView, restoreBrowse, installerSortDescending;
+    private bool discoverFiltersExpanded, compactPinsExpanded, installerSortFromToolbar;
+    private int discoverTableColumnCount;
     private bool resetInstallerContentScroll, resetInstallerBrowseScroll;
     private float browseRemainder;
     private float lastBrowseScroll;
@@ -69,7 +71,8 @@ public sealed partial class MainWindow
     }
 
     private bool InstallerButton(string label, string id, bool selected = false, Vector2 size = default,
-        MaterialIcon leading = MaterialIcon.None, MaterialIcon trailing = MaterialIcon.None, bool primary = false, bool textOnly = false, bool linkColour = true)
+        MaterialIcon leading = MaterialIcon.None, MaterialIcon trailing = MaterialIcon.None, bool primary = false, bool textOnly = false,
+        bool linkColour = true, bool translate = true)
     {
         var c=MaterialTheme.Current.Colors;
         var fill=textOnly?Vector4.Zero:primary?c.Primary:selected?c.PrimaryContainer:c.SurfaceContainerHigh;
@@ -81,7 +84,7 @@ public sealed partial class MainWindow
             foreground=selected||primary?MaterialLcars.Background:MaterialLcars.Text;
         }
         var border=MaterialTheme.Current.IsLcars ? selected||primary?MaterialLcars.ControlBlue:MaterialLcars.Lilac : textOnly?Vector4.Zero:selected||primary?c.Primary:c.Outline;
-        var clicked=MaterialButton.Draw(id,UiText.T(label),new MaterialControlAppearance(fill,foreground,border,MaterialControls.Metrics.Rounding/MaterialTheme.Metrics.Scale),
+        var clicked=MaterialButton.Draw(id,translate ? UiText.T(label) : label,new MaterialControlAppearance(fill,foreground,border,MaterialControls.Metrics.Rounding/MaterialTheme.Metrics.Scale),
             size,leading:leading,trailing:trailing);
         MeasureBounds?.Invoke(id,ImGui.GetItemRectMin(),ImGui.GetItemRectMax());
         return clicked;
@@ -196,11 +199,17 @@ public sealed partial class MainWindow
             FinalizePendingWindowPlacement();
             return;
         }
-        var rail=line*(pinsExpanded?13:MaterialTheme.Current.IsLcars?3.25f:1.875f);
-        using(var panel=InstallerSurface("InstallerPins",new(rail/s,ImGui.GetContentRegionAvail().Y/s),MaterialElevation.Lowest,padding:(pinsExpanded?metrics.Padding.X:line*.1f)/s,radius:0))
-        DrawPinnedRail();
-        ImGui.SameLine();
-        ImGui.BeginChild("InstallerContent",new(Math.Max(1,width-rail-ImGui.GetStyle().ItemSpacing.X),-1),false);
+        var discoverTable=installerPage=="Discover" && tableView && selectedInstaller is null;
+        var contentWidth=width;
+        if(!discoverTable)
+        {
+            var rail=line*(pinsExpanded?13:MaterialTheme.Current.IsLcars?3.25f:1.875f);
+            using(var panel=InstallerSurface("InstallerPins",new(rail/s,ImGui.GetContentRegionAvail().Y/s),MaterialElevation.Lowest,padding:(pinsExpanded?metrics.Padding.X:line*.1f)/s,radius:0))
+                DrawPinnedRail();
+            ImGui.SameLine();
+            contentWidth-=rail+ImGui.GetStyle().ItemSpacing.X;
+        }
+        ImGui.BeginChild("InstallerContent",new(Math.Max(1,contentWidth),-1),false);
         MeasureBounds?.Invoke("installer-content",ImGui.GetWindowPos(),ImGui.GetWindowPos()+ImGui.GetWindowSize());
         DrawInstallerNavigation();
         if(MaterialTheme.Current.IsLcars || MaterialTheme.Current.IsCyberpunk)
@@ -223,6 +232,7 @@ public sealed partial class MainWindow
         }
         else if(installerPage=="Repositories") DrawInstallerRepositories();
         else if(installerPage=="Pinned sources") DrawPinsManager();
+        else if(discoverTable) DrawDiscoverTableResults();
         else DrawInstallerResults();
         if(installerPage!="Compatibility" && selectedInstaller is null && installerPage is not ("Repositories" or "Pinned sources"))
         {
@@ -450,12 +460,278 @@ public sealed partial class MainWindow
             BotologyPresentation.Field with { CornerRadius=metrics.Rounding/s },UiText.T("Search plugins, authors or repositories"),(width-switchWidth-ImGui.GetStyle().ItemSpacing.X)/s,maxLength:512)) ResetInstallerResults();
         MeasureBounds?.Invoke("installer-search",ImGui.GetItemRectMin(),ImGui.GetItemRectMax());
         ImGui.SameLine();
-        ReadOnlySpan<MaterialSegment<bool>> views=[new(false,"",MaterialIcon.Grid,Key:"cards"),new(true,"",MaterialIcon.List,Key:"table")];
-        if(MaterialSegmented.Draw("InstallerView",views,ref tableView,switchWidth/s,disabled:false,showSelectionCheck:false,cornerRadius:metrics.Rounding/s)) restoreBrowse=true;
-        var min=ImGui.GetItemRectMin(); var max=ImGui.GetItemRectMax(); var middle=(min.X+max.X)*.5f;
-        MeasureBounds?.Invoke("view-cards",min,new(middle,max.Y));
-        MeasureBounds?.Invoke("view-table",new(middle,min.Y),max);
-        if(ImGui.IsItemHovered()) MaterialText.SetTooltip(UiText.T(tableView?"Table":"Cards"));
+        DrawInstallerViewSwitch(switchWidth, withLabels: false);
+        DrawInstallerFilters(width);
+        InstallerNextInline(metrics.Height);
+        ImGui.BeginDisabled(plugin.DiscoveryRunning || plugin.InstallerOperation?.IsRunning==true);
+        if(MaterialButton.IconButton("installer-refresh",MaterialIcon.Refresh,size:metrics.Height/s)) { plugin.RefreshInstaller(); nextInstallerSnapshot=DateTime.MinValue; }
+        if(ImGui.IsItemHovered()) MaterialText.SetTooltip(UiText.T(plugin.DiscoveryRunning?"Refreshing...":"Refresh"));
+        ImGui.EndDisabled();
+        DrawInstallerCategories();
+        var entries = FilterInstallerEntries();
+        DrawInstallerResultSummary(ref entries, showSort: true);
+        if (tableView && installerPage != "Discover") DrawInstallerTable(entries); else DrawInstallerCards(entries);
+    }
+
+    private void DrawInstallerResultSummary(ref IReadOnlyList<InstallerEntry> entries, bool showSort)
+    {
+        var pinFilters = repositoryFilters.Count > 0 || pinnedAuthorFilters.Count > 0;
+        var statusFiltered = installerFilters.Count > 0 && (showSort || discoverFiltersExpanded || installerFilters.Count != 1
+            || !installerFilters.TryGetValue("Not available on this API", out var apiMode) || apiMode != InstallerFilterMode.Blocked);
+        var filtered = pinFilters || statusFiltered || dalamudCategoryFilters.Count > 0 || thirdPartyCategoryFilters.Count > 0
+            || botologyCategoryFilters.Count > 0 || installerSearch.Length > 0 || installerCategory.Length > 0 || installerAuthor.Length > 0;
+        if(pinFilters)
+        {
+            foreach(var group in repositoryFilters.Concat(pinnedAuthorFilters).GroupBy(pair=>pair.Value))
+            {
+                var names=group.Select(pair=>repositoryFilters.ContainsKey(pair.Key)?installerSnapshot.Repositories.FirstOrDefault(r=>r.Url==pair.Key)?.Name??pair.Key:pair.Key);
+                ImGui.PushTextWrapPos(0);
+                MaterialText.TextColored(InstallerFilterColor(group.Key),UiText.T(group.Key.ToString())+": "+string.Join(", ",names));
+                ImGui.PopTextWrapPos();
+                if(ImGui.IsItemHovered()) MaterialText.SetTooltip(string.Join("\n",group.Select(pair=>pair.Key)));
+                MeasureBounds?.Invoke("active-pin-filter",ImGui.GetItemRectMin(),ImGui.GetItemRectMax());
+            }
+        }
+        if (showSort)
+        {
+            DrawInstallerResultCount(entries.Count);
+            InstallerNextInline(InstallerButtonWidth("Name", true));
+            if (InstallerButton("Name", "InstallerSort", textOnly: true, trailing: MaterialIcon.ChevronDown))
+            {
+                installerSort = 0;
+                installerSortDescending = !installerSortDescending;
+                entries = FilterInstallerEntries();
+            }
+        }
+        if(filtered)
+        {
+            if (showSort || pinFilters)
+                InstallerNextInline(InstallerButtonWidth("Clear filter"));
+            if(InstallerButton("Clear filter",pinFilters?"clear-pin-filter":"clear-installer-filters",textOnly:true))
+            {
+                repositoryFilters.Clear(); pinnedAuthorFilters.Clear(); installerFilters.Clear(); ClearCategoryFilters(); installerSearch=installerCategory=installerAuthor="";
+                ResetInstallerResults();
+                // The reset must seed its anchor from the new results in this same frame.
+                entries=FilterInstallerEntries();
+            }
+        }
+    }
+
+    private void DrawInstallerResultCount(int count)
+    {
+        ImGui.AlignTextToFramePadding();
+        MaterialText.TextColored(MaterialTheme.Current.Colors.OnSurfaceVariant, UiText.F("{0} plugins", count));
+        MeasureBounds?.Invoke("installer-result-count", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+    }
+
+    private static float InstallerButtonWidth(string label, bool icon = false)
+    {
+        var metrics = MaterialControls.Metrics;
+        return MaterialText.Measure(UiText.T(label)).X + 2 * metrics.Padding.X + (icon ? metrics.IconSize + metrics.Gap : 0);
+    }
+
+    private void DrawDiscoverTableResults()
+    {
+        var scale = MaterialTheme.Metrics.Scale;
+        var width = ImGui.GetContentRegionAvail().X;
+        using var controls = MaterialControls.Push(InstallerControls());
+        var metrics = MaterialControls.Metrics;
+        var compact = width < 980 * scale;
+        const string filterCaption = "Filters";
+        var sortLabel = InstallerSortLabel();
+        var filterWidth = InstallerButtonWidth(filterCaption, true);
+        var refreshWidth = InstallerButtonWidth("Refresh", true);
+        var sortWidth = Math.Max(InstallerButtonWidth(sortLabel, true), 70 * scale);
+        var switchWidth = DiscoverViewWidth();
+        var searchWidth = width - filterWidth - refreshWidth - switchWidth - (compact ? 0 : sortWidth)
+            - (compact ? 3 : 4) * ImGui.GetStyle().ItemSpacing.X;
+        if (MaterialTextField.SearchField("##InstallerSearch", ref installerSearch,
+                BotologyPresentation.Field with { CornerRadius = metrics.Rounding / scale },
+                UiText.T("Search plugins, authors or repositories"), Math.Clamp(searchWidth, Math.Min(175 * scale, width), width) / scale,
+                maxLength: 512))
+            ResetInstallerResults();
+        MeasureBounds?.Invoke("installer-search", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+
+        InstallerNextInline(filterWidth);
+        if (InstallerButton(filterCaption, "discover-filters", discoverFiltersExpanded, trailing: MaterialIcon.ChevronDown))
+            discoverFiltersExpanded = !discoverFiltersExpanded;
+
+        InstallerNextInline(refreshWidth);
+        ImGui.BeginDisabled(plugin.DiscoveryRunning || plugin.InstallerOperation?.IsRunning == true);
+        if (InstallerButton("Refresh", "installer-refresh", leading: MaterialIcon.Refresh))
+        {
+            plugin.RefreshInstaller();
+            nextInstallerSnapshot = DateTime.MinValue;
+        }
+        if (ImGui.IsItemHovered()) MaterialText.SetTooltip(UiText.T(plugin.DiscoveryRunning ? "Refreshing..." : "Refresh"));
+        ImGui.EndDisabled();
+
+        if (!compact)
+        {
+            InstallerNextInline(sortWidth);
+            DrawDiscoverSort(sortLabel, sortWidth);
+        }
+        InstallerNextInline(switchWidth);
+        DrawInstallerViewSwitch(switchWidth, withLabels: true);
+
+        if (discoverFiltersExpanded)
+        {
+            DrawInstallerFilters(width);
+            DrawInstallerCategories();
+        }
+        var entries = FilterInstallerEntries();
+        DrawDiscoverSourceRow(compact, width, sortLabel, sortWidth, entries.Count);
+        DrawInstallerResultSummary(ref entries, showSort: false);
+        DrawInstallerTable(entries, discoverLayout: true);
+    }
+
+    private float DiscoverViewWidth()
+    {
+        var metrics = MaterialControls.Metrics;
+        return 2 * Math.Max(InstallerButtonWidth("Cards", true), InstallerButtonWidth("Table", true)) + metrics.Gap;
+    }
+
+    private void DrawDiscoverSourceRow(bool compact, float width, string sortLabel, float sortWidth, int count)
+    {
+        var sourceLabelWidth = InstallerButtonWidth("Pinned sources");
+        var manageWidth = InstallerButtonWidth("Manage pins", true);
+        var countWidth = MaterialText.Measure(UiText.F("{0} plugins", count)).X;
+        var repositories = InstallerCatalog.VisiblePinnedRepositories(plugin.Configuration, installerSnapshot);
+        var authors = InstallerCatalog.VisiblePinnedAuthors(plugin.Configuration, installerSnapshot);
+        var natural = sourceLabelWidth + manageWidth + repositories.Sum(repo => PinnedButtonWidth(repo.Name))
+            + authors.Sum(PinnedButtonWidth) + countWidth + (repositories.Count + authors.Count + 2) * ImGui.GetStyle().ItemSpacing.X;
+        var useDisclosure = compact || natural > width;
+        if (useDisclosure)
+        {
+            if (InstallerButton("Pinned sources", "pins-toggle", compactPinsExpanded, trailing: MaterialIcon.ChevronDown))
+                compactPinsExpanded = !compactPinsExpanded;
+            InstallerNextInline(countWidth);
+            DrawInstallerResultCount(count);
+            if (compact)
+            {
+                var right = ImGui.GetCursorScreenPos().X + width;
+                if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + sortWidth <= right)
+                {
+                    ImGui.SameLine();
+                    ImGui.SetCursorScreenPos(new Vector2(right - sortWidth, ImGui.GetCursorScreenPos().Y));
+                }
+                DrawDiscoverSort(sortLabel, sortWidth);
+            }
+            if (!compactPinsExpanded)
+                return;
+        }
+        else
+        {
+            ImGui.AlignTextToFramePadding();
+            MaterialText.Text(UiText.T("Pinned sources"));
+        }
+
+        foreach (var repo in repositories)
+        {
+            InstallerNextInline(PinnedButtonWidth(repo.Name));
+            DrawPinnedButton("repo-pin-" + repo.Url, repo.Url, repo.Name, MaterialIcon.Database, repositoryFilters, RepositoryState(repo), repo.Url);
+        }
+        foreach (var author in authors)
+        {
+            InstallerNextInline(PinnedButtonWidth(author));
+            DrawPinnedButton("author-pin-" + author, author, author, MaterialIcon.Person, pinnedAuthorFilters);
+        }
+        InstallerNextInline(manageWidth);
+        if (InstallerButton("Manage pins", "manage-pins", leading: MaterialIcon.Settings, textOnly: true))
+        {
+            installerPage = "Pinned sources";
+            selectedInstaller = null;
+            installerMedia?.Clear();
+        }
+        MeasureBounds?.Invoke("nav-Pinned sources", ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        if (!useDisclosure)
+        {
+            var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+            if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + countWidth <= right)
+            {
+                ImGui.SameLine();
+                ImGui.SetCursorScreenPos(new Vector2(right - countWidth, ImGui.GetCursorScreenPos().Y));
+            }
+            DrawInstallerResultCount(count);
+        }
+    }
+
+    private static float PinnedButtonWidth(string label)
+    {
+        var metrics = MaterialControls.Metrics;
+        return MaterialText.Measure(label).X + 2 * (metrics.Padding.X + metrics.IconSize + metrics.Gap);
+    }
+
+    private void DrawPinnedButton(string id, string key, string label, MaterialIcon icon,
+        Dictionary<string, InstallerFilterMode> filters, string detail = "", string? url = null)
+    {
+        var active = filters.TryGetValue(key, out var mode);
+        var trailing = !active ? MaterialIcon.None : mode == InstallerFilterMode.Required ? MaterialIcon.Check : MaterialIcon.Close;
+        var clicked = InstallerButton(label, id, active, leading: icon, trailing: trailing, translate: false);
+        var blocked = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        if (ImGui.IsItemHovered())
+            MaterialText.SetTooltip(string.Join("\n", new[] { label, url, detail, InstallerFilterHelp(active ? mode : null) }
+                .Where(text => !string.IsNullOrEmpty(text))));
+        if (clicked || blocked)
+            ToggleInstallerFilter(filters, key, blocked ? InstallerFilterMode.Blocked : InstallerFilterMode.Required);
+    }
+
+    private string InstallerSortLabel() => installerSort switch
+    {
+        1 => "Repository",
+        2 => "State",
+        3 => "Version",
+        6 => "Author",
+        _ => "Name",
+    };
+
+    private void DrawDiscoverSort(string label, float width)
+    {
+        var scale = MaterialTheme.Metrics.Scale;
+        if (InstallerButton(label, "InstallerSort", size: new Vector2(width / scale, 0),
+                trailing: MaterialIcon.ChevronDown, textOnly: true))
+            ImGui.OpenPopup("##InstallerSortChoices");
+        if (!UiGui.BeginPopup("##InstallerSortChoices"))
+            return;
+        foreach (var (name, column) in new[] { ("Name", 0), ("Repository", 1), ("Author", 6), ("State", 2), ("Version", 3) })
+        {
+            var selected = installerSort == column;
+            var caption = UiText.T(name) + (selected ? installerSortDescending ? " ↓" : " ↑" : "");
+            var pressed = UiGui.Selectable(name, selected, caption);
+            MeasureBounds?.Invoke("discover-sort-" + name, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+            if (!pressed)
+                continue;
+            installerSortDescending = selected && !installerSortDescending;
+            installerSort = column;
+            installerSortFromToolbar = true;
+            ResetInstallerResults();
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndPopup();
+    }
+
+    private void DrawInstallerViewSwitch(float switchWidth, bool withLabels)
+    {
+        var scale = MaterialTheme.Metrics.Scale;
+        var metrics = MaterialControls.Metrics;
+        ReadOnlySpan<MaterialSegment<bool>> views =
+            [new(false, withLabels ? UiText.T("Cards") : "", MaterialIcon.Grid, Key: "cards"),
+             new(true, withLabels ? UiText.T("Table") : "", MaterialIcon.List, Key: "table")];
+        if (MaterialSegmented.Draw("InstallerView", views, ref tableView, switchWidth / scale, disabled: false,
+                showSelectionCheck: false, cornerRadius: metrics.Rounding / scale))
+            restoreBrowse = true;
+        var min = ImGui.GetItemRectMin();
+        var max = ImGui.GetItemRectMax();
+        var middle = (min.X + max.X) * .5f;
+        MeasureBounds?.Invoke("view-cards", min, new Vector2(middle, max.Y));
+        MeasureBounds?.Invoke("view-table", new Vector2(middle, min.Y), max);
+        if (ImGui.IsItemHovered()) MaterialText.SetTooltip(UiText.T(tableView ? "Table" : "Cards"));
+    }
+
+    private void DrawInstallerFilters(float width)
+    {
+        var s = MaterialTheme.Metrics.Scale;
+        var metrics = MaterialControls.Metrics;
         foreach(var filter in new[]{"All plugins","Installed","Not installed","Repository not added","Not available on this API"})
         {
             if(installerPage!="Discover" && filter is "Installed" or "Not installed") continue;
@@ -482,44 +758,6 @@ public sealed partial class MainWindow
         if(MaterialTextField.SearchField("##InstallerCategory",ref installerCategory,BotologyPresentation.Field,UiText.T("Category"),filterWidth/s,maxLength:128)) ResetInstallerResults();
         InstallerNextInline(filterWidth);
         if(MaterialTextField.SearchField("##InstallerAuthor",ref installerAuthor,BotologyPresentation.Field,UiText.T("Author"),filterWidth/s,maxLength:128)) ResetInstallerResults();
-        InstallerNextInline(metrics.Height);
-        ImGui.BeginDisabled(plugin.DiscoveryRunning || plugin.InstallerOperation?.IsRunning==true);
-        if(MaterialButton.IconButton("installer-refresh",MaterialIcon.Refresh,size:metrics.Height/s)) { plugin.RefreshInstaller(); nextInstallerSnapshot=DateTime.MinValue; }
-        if(ImGui.IsItemHovered()) MaterialText.SetTooltip(UiText.T(plugin.DiscoveryRunning?"Refreshing...":"Refresh"));
-        ImGui.EndDisabled();
-        DrawInstallerCategories();
-        var pinFilters=repositoryFilters.Count>0 || pinnedAuthorFilters.Count>0;
-        var filtered=pinFilters || installerFilters.Count>0 || dalamudCategoryFilters.Count>0 || thirdPartyCategoryFilters.Count>0 || botologyCategoryFilters.Count>0 || installerSearch.Length>0 || installerCategory.Length>0 || installerAuthor.Length>0;
-        if(pinFilters)
-        {
-            foreach(var group in repositoryFilters.Concat(pinnedAuthorFilters).GroupBy(pair=>pair.Value))
-            {
-                var names=group.Select(pair=>repositoryFilters.ContainsKey(pair.Key)?installerSnapshot.Repositories.FirstOrDefault(r=>r.Url==pair.Key)?.Name??pair.Key:pair.Key);
-                ImGui.PushTextWrapPos(0);
-                MaterialText.TextColored(InstallerFilterColor(group.Key),UiText.T(group.Key.ToString())+": "+string.Join(", ",names));
-                ImGui.PopTextWrapPos();
-                if(ImGui.IsItemHovered()) MaterialText.SetTooltip(string.Join("\n",group.Select(pair=>pair.Key)));
-                MeasureBounds?.Invoke("active-pin-filter",ImGui.GetItemRectMin(),ImGui.GetItemRectMax());
-            }
-        }
-        var entries=FilterInstallerEntries();
-        ImGui.AlignTextToFramePadding();
-        MaterialText.TextColored(MaterialTheme.Current.Colors.OnSurfaceVariant,UiText.F("{0} plugins",entries.Count));
-        MeasureBounds?.Invoke("installer-result-count",ImGui.GetItemRectMin(),ImGui.GetItemRectMax());
-        InstallerNextInline(MaterialText.Measure(UiText.T("Name")).X+2*metrics.Padding.X+metrics.IconSize+metrics.Gap);
-        if(InstallerButton("Name","InstallerSort",textOnly:true,trailing:MaterialIcon.ChevronDown)) { installerSort=0; installerSortDescending=!installerSortDescending; }
-        if(filtered)
-        {
-            InstallerNextInline(MaterialText.Measure(UiText.T("Clear filter")).X+2*metrics.Padding.X);
-            if(InstallerButton("Clear filter",pinFilters?"clear-pin-filter":"clear-installer-filters",textOnly:true))
-            {
-                repositoryFilters.Clear(); pinnedAuthorFilters.Clear(); installerFilters.Clear(); ClearCategoryFilters(); installerSearch=installerCategory=installerAuthor="";
-                ResetInstallerResults();
-                // The reset must seed its anchor from the new results in this same frame.
-                entries=FilterInstallerEntries();
-            }
-        }
-        if(tableView) DrawInstallerTable(entries); else DrawInstallerCards(entries);
     }
 
     private void DrawInstallerCards(IReadOnlyList<InstallerEntry> entries)
@@ -758,150 +996,291 @@ public sealed partial class MainWindow
         if(ImGui.IsItemHovered()) MaterialText.SetTooltip(EntryState(entry)+"\n"+CompatibilityState(entry));
     }
 
-    private void DrawInstallerTable(IReadOnlyList<InstallerEntry> entries)
+    private void DrawInstallerTable(IReadOnlyList<InstallerEntry> entries, bool discoverLayout = false)
     {
-        var s=MaterialTheme.Metrics.Scale;
-        using var controls=MaterialControls.Push(BotologyPresentation.Controls(BotologyPresentation.Compact?28:34,18,preserveHeight:true)
-            with { CellPadding=new Vector2(10,BotologyPresentation.Compact?6:8)*s });
-        var flags=ImGuiTableFlags.RowBg|ImGuiTableFlags.Borders|ImGuiTableFlags.Resizable|ImGuiTableFlags.Sortable|ImGuiTableFlags.ScrollY|ImGuiTableFlags.ScrollX|ImGuiTableFlags.SizingFixedFit;
-        var labels=new[]{"Plugin","Repository","Author","State","Version","Compatibility","Action"};
-        var widths=new[]{160f,140,140,210,90,150,140};
-        using var tableColors=new MaterialStyleScope();
-        tableColors.Color(ImGuiCol.TableHeaderBg,MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.SurfaceContainerHigh,.7f)));
-        tableColors.Color(ImGuiCol.TableRowBg,MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.SurfaceContainerLowest,.7f)));
-        tableColors.Color(ImGuiCol.TableRowBgAlt,MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.SurfaceContainerLow,.8f)));
-        uint[] ids=[1,2,7,3,4,5,6];
-        for(var i=0;i<labels.Length;i++) widths[i]=Math.Max(widths[i]*s,MaterialText.Measure(UiText.T(labels[i])).X+32*s);
-        var badgeSizes=entries.Select(EntryBadgeLabel).Distinct(StringComparer.Ordinal).ToDictionary(label=>label,label=>MaterialText.Measure("    "+label),StringComparer.Ordinal);
-        var badgeMetrics=InstallerControls();
-        if(badgeSizes.Count>0) widths[3]=Math.Max(widths[3],badgeSizes.Values.Max(size=>size.X)+2*badgeMetrics.Padding.X);
-        var tableHeight=Math.Max(80*s,ImGui.GetContentRegionAvail().Y-140*s);
-        if(ImGui.BeginTable("InstallerTable",7,flags,new(-1,tableHeight),Math.Max(ImGui.GetContentRegionAvail().X,widths.Sum()+14*ImGui.GetStyle().CellPadding.X)))
+        var scale = MaterialTheme.Metrics.Scale;
+        var compactColumns = discoverLayout && ImGui.GetContentRegionAvail().X < 980 * scale;
+        using var controls = MaterialControls.Push(BotologyPresentation.Controls(BotologyPresentation.Compact ? 28 : 34, 18, preserveHeight: true)
+            with { CellPadding = new Vector2(discoverLayout ? 6 : 10, discoverLayout ? 4 : BotologyPresentation.Compact ? 6 : 8) * scale });
+        var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.Resizable
+            | ImGuiTableFlags.Sortable | ImGuiTableFlags.ScrollY | ImGuiTableFlags.ScrollX | ImGuiTableFlags.SizingFixedFit;
+        (string Label, uint Id, float Minimum, bool Stretch, bool Sortable)[] columns = compactColumns
+            ? [("Plugin / source", 1, 190, true, true), ("State", 3, 155, false, true),
+               ("Compatibility", 5, 120, false, false), ("Action", 6, 110, false, false)]
+            : discoverLayout
+                ? [("Plugin", 1, 185, true, true), ("Repository / author", 2, 165, true, true), ("State", 3, 165, false, true),
+                   ("Version", 4, 145, false, true), ("Compatibility", 5, 135, false, false), ("Action", 6, 110, false, false)]
+                : [("Plugin", 1, 160, true, true), ("Repository", 2, 140, true, true), ("Author", 7, 140, true, true),
+                   ("State", 3, 210, false, true), ("Version", 4, 90, false, true), ("Compatibility", 5, 150, false, false),
+                   ("Action", 6, 140, false, false)];
+        var changedColumns = discoverTableColumnCount != columns.Length;
+        if (discoverLayout)
         {
-            if(resetInstallerBrowseScroll) { ImGui.SetScrollY(0); resetInstallerBrowseScroll=false; }
-            for(var i=0;i<labels.Length;i++) ImGui.TableSetupColumn(labels[i],(i<3?ImGuiTableColumnFlags.WidthStretch:ImGuiTableColumnFlags.WidthFixed)|(i>=5?ImGuiTableColumnFlags.NoSort:ImGuiTableColumnFlags.None),widths[i],ids[i]);
-            ImGui.TableSetupScrollFreeze(0,1);
-            UiGui.TableHeadersRow(BotologyPresentation.TableHeaderHeight*s);
-            unsafe
+            flags |= ImGuiTableFlags.SortTristate;
+            if (changedColumns)
+                installerSortFromToolbar = true;
+        }
+        discoverTableColumnCount = columns.Length;
+        var andAuthor = discoverLayout && !compactColumns;
+        var stateIndex = compactColumns ? 1 : andAuthor ? 2 : 3;
+        var compatibilityIndex = columns.Length - 2;
+        var actionIndex = columns.Length - 1;
+        var badgeMetrics = InstallerControls();
+        var badgeSizes = entries.Select(EntryBadgeLabel).Distinct(StringComparer.Ordinal)
+            .ToDictionary(label => label, label => MaterialText.Measure("    " + label), StringComparer.Ordinal);
+        var widths = columns.Select(column => Math.Max(column.Minimum * scale, MaterialText.Measure(UiText.T(column.Label)).X + 20 * scale)).ToArray();
+        if (badgeSizes.Count > 0)
+            widths[stateIndex] = Math.Max(widths[stateIndex], badgeSizes.Values.Max(size => size.X) + 2 * badgeMetrics.Padding.X);
+        var metrics = MaterialControls.Metrics;
+        var actionLabels = new[] { "Install", "Manage", "View details" };
+        widths[actionIndex] = Math.Max(widths[actionIndex],
+            actionLabels.Max(label => MaterialText.Measure(UiText.T(label)).X) + 2 * metrics.Padding.X);
+        using var tableColors = new MaterialStyleScope();
+        tableColors.Color(ImGuiCol.TableHeaderBg, MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.SurfaceContainerHigh, .7f)));
+        tableColors.Color(ImGuiCol.TableRowBg, MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.SurfaceContainerLowest, .7f)));
+        tableColors.Color(ImGuiCol.TableRowBgAlt, MaterialSkin.BackgroundFill(InstallerShade(MaterialTheme.Current.Colors.SurfaceContainerLow, .8f)));
+        var available = ImGui.GetContentRegionAvail();
+        var footerHeight = discoverLayout ? MaterialText.Measure(UiText.T("Pinning a source does not add its repository."), false, available.X).Y
+            + 2 * ImGui.GetStyle().ItemSpacing.Y + 8 * scale : 140 * scale;
+        var headerHeight = (discoverLayout ? 38 : BotologyPresentation.TableHeaderHeight) * scale;
+        var rowMinimum = (compactColumns ? 50 : discoverLayout ? 46 : BotologyPresentation.Compact ? 42 : 56) * scale;
+        var fullWidth = Math.Max(available.X, widths.Sum() + 2 * columns.Length * ImGui.GetStyle().CellPadding.X);
+        var maximumHeight = Math.Max(headerHeight + rowMinimum, available.Y - footerHeight);
+        // A short catalog leaves the footer directly under its last result.
+        var tableHeight = discoverLayout
+            ? Math.Min(maximumHeight, headerHeight + entries.Count * (rowMinimum + ImGui.GetStyle().CellPadding.Y * 2) + ImGui.GetStyle().ScrollbarSize)
+            : maximumHeight;
+        if (ImGui.BeginTable("InstallerTable", columns.Length, flags, new Vector2(-1, tableHeight), fullWidth))
+        {
+            if (resetInstallerBrowseScroll) { ImGui.SetScrollY(0); resetInstallerBrowseScroll = false; }
+            for (var index = 0; index < columns.Length; index++)
             {
-                var header=ImGuiP.GetCurrentTable();
-                for(var i=0;i<labels.Length;i++)
-                    MeasureBounds?.Invoke("installer-column-"+labels[i],new(header.Columns.Data[i].MinX,header.RowPosY1),new(header.Columns.Data[i].MaxX,header.RowPosY2));
+                var column = columns[index];
+                ImGui.TableSetupColumn(column.Label, (column.Stretch ? ImGuiTableColumnFlags.WidthStretch : ImGuiTableColumnFlags.WidthFixed)
+                    | (column.Sortable ? ImGuiTableColumnFlags.None : ImGuiTableColumnFlags.NoSort), widths[index], column.Id);
             }
-            var specs=ImGui.TableGetSortSpecs();
-            if(specs.SpecsCount>0 && specs.SpecsDirty) { installerSort=(int)specs.Specs.ColumnUserID-1; installerSortDescending=specs.Specs.SortDirection==ImGuiSortDirection.Descending; specs.SpecsDirty=false; }
-            // Reserve every row's real wrapped height, but only submit controls in the viewport.
-            // Measurements are deduplicated within this frame, so resizing or changing fonts takes effect immediately.
-            var textHeights=new Dictionary<(string Text,int Column),float>();
-            var columnWidths=new float[7];
-            unsafe
+            if (discoverLayout)
             {
-                var table=ImGuiP.GetCurrentTable();
-                for(var column=0;column<columnWidths.Length;column++)
-                    columnWidths[column]=Math.Max(1,table.Columns.Data[column].WorkMaxX-table.Columns.Data[column].WorkMinX);
-            }
-            float TextHeight(string value,int column)
-            {
-                if(!textHeights.TryGetValue((value,column),out var height))
-                    textHeights[(value,column)]=height=MaterialText.Measure(value,false,columnWidths[column]).Y;
-                return height;
-            }
-            var metrics=MaterialControls.Metrics;
-            var actionHeights=new[]{"Install","Manage","View details"}.ToDictionary(label=>label,label=>
-                MaterialText.RequiresShaping(UiText.T(label))?Math.Max(metrics.Height,MaterialText.Measure(UiText.T(label)).Y+2*metrics.Padding.Y):metrics.Height);
-            var cellPadding=ImGui.GetStyle().CellPadding.Y;
-            var rowHeights=new float[entries.Count];
-            for(var index=0;index<entries.Count;index++)
-            {
-                var entry=entries[index];
-                var version=entry.IsInstalled?entry.Installed!.Runtime.Version+(entry.HasUpdate?" -> "+entry.Manifest.Version:""):entry.Manifest.Version;
-                var compatibility=CompatibilityState(entry);
-                var contentHeight=Math.Max(28*s,actionHeights[entry.CanInstall?"Install":entry.IsInstalled?"Manage":"View details"]);
-                contentHeight=Math.Max(contentHeight,TextHeight(entry.Repository.Name,1));
-                contentHeight=Math.Max(contentHeight,TextHeight(entry.Manifest.Author,2));
-                contentHeight=Math.Max(contentHeight,TextHeight(version,4));
-                contentHeight=Math.Max(contentHeight,TextHeight(compatibility,5));
-                // Badge text is a single line; the plugin name sits beside its icon.
-                contentHeight=Math.Max(contentHeight,Math.Max(badgeMetrics.Height,badgeSizes[EntryBadgeLabel(entry)].Y+2*badgeMetrics.Padding.Y));
-                if(!System.Text.Ascii.IsValid(entry.Manifest.Name) && MaterialText.RequiresShaping(entry.Manifest.Name))
-                    contentHeight=Math.Max(contentHeight,MaterialText.Measure(entry.Manifest.Name).Y);
-                rowHeights[index]=Math.Max((BotologyPresentation.Compact?42:56)*s,contentHeight+2*cellPadding);
-            }
-            var uniform=entries.Count>0 && rowHeights.All(height=>height==rowHeights[0]);
-            if(uniform)
-            {
-                using var clipper=new MaterialClipper(entries.Count,rowHeights[0]);
-                while(clipper.Step()) DrawRange(clipper.Start,clipper.End);
-            }
-            else DrawRange(0,entries.Count);
-            void DrawRange(int start,int end)
-            {
-                for(var index=start;index<end;index++)
-                {
-                var entry=entries[index];
-                var version=entry.IsInstalled?entry.Installed!.Runtime.Version+(entry.HasUpdate?" -> "+entry.Manifest.Version:""):entry.Manifest.Version;
-                var compatibility=CompatibilityState(entry);
-                ImGui.TableNextRow(ImGuiTableRowFlags.None,rowHeights[index]);
+                // ImGui restores widths by index. The same table ID can have a different
+                // set of columns after reflow, so remeasure the fixed cells for that shape.
                 unsafe
                 {
-                    var table=ImGuiP.GetCurrentTable();
-                    // Variable rows keep native row advancement and adjacent navigation targets.
-                    var clip=ImGuiP.GetCurrentWindow().InnerClipRect;
-                    if(!uniform && (table.RowPosY2<clip.Min.Y-rowHeights[index] || table.RowPosY1>clip.Max.Y+rowHeights[index])) continue;
-                    MeasureBounds?.Invoke("installer-table-reserved-"+entry.Identity,new(table.OuterRect.Min.X,table.RowPosY1),new(table.OuterRect.Max.X,table.RowPosY2));
+                    var table = ImGuiP.GetCurrentTable();
+                    for (var index = 0; index < columns.Length; index++)
+                        if (!columns[index].Stretch)
+                        {
+                            ref var column = ref table.Columns.Data[index];
+                            column.WidthRequest = changedColumns ? widths[index] : Math.Max(column.WidthRequest, widths[index]);
+                        }
                 }
-                ImGui.PushID(entry.Identity);
-                if(ImGui.TableSetColumnIndex(0))
+            }
+            ImGui.TableSetupScrollFreeze(0, 1);
+            UiGui.TableHeadersRow(headerHeight);
+            var columnWidths = new float[columns.Length];
+            unsafe
+            {
+                var table = ImGuiP.GetCurrentTable();
+                for (var index = 0; index < columns.Length; index++)
                 {
-                var iconSize=new Vector2(28*s);
-                if(ImGui.IsRectVisible(iconSize)) DrawInstallerIcon(entry,ImGui.GetCursorScreenPos(),iconSize.X);
-                ImGui.Dummy(iconSize); ImGui.SameLine();
-                if(UiGui.Selectable("details",highlightedInstaller==entry.Identity,entry.Manifest.Name)) highlightedInstaller=entry.Identity;
-                if(ImGui.IsItemHovered()) MaterialText.SetTooltip(entry.Manifest.Description);
+                    var column = table.Columns.Data[index];
+                    columnWidths[index] = Math.Max(1, column.WorkMaxX - column.WorkMinX);
+                    if (MeasureBounds is not null)
+                        MeasureBounds("installer-column-" + columns[index].Label, new Vector2(column.MinX, table.RowPosY1), new Vector2(column.MaxX, table.RowPosY2));
                 }
-                if(ImGui.TableSetColumnIndex(1)) MaterialText.TextWrapped(entry.Repository.Name);
-                if(ImGui.TableSetColumnIndex(2)) MaterialText.TextWrapped(entry.Manifest.Author);
-                if(ImGui.TableSetColumnIndex(3)) DrawEntryBadge(entry);
-                if(ImGui.TableSetColumnIndex(4)) MaterialText.TextWrapped(version);
-                if(ImGui.TableSetColumnIndex(5)) MaterialText.TextWrapped(compatibility);
-                if(ImGui.TableSetColumnIndex(6))
+            }
+
+            var specs = ImGui.TableGetSortSpecs();
+            if (discoverLayout && installerSortFromToolbar)
+            {
+                var index = Array.FindIndex(columns, column => column.Sortable && column.Id == installerSort + 1);
+                if (index >= 0)
+                    ImGuiP.TableSetColumnSortDirection(index, installerSortDescending ? ImGuiSortDirection.Descending : ImGuiSortDirection.Ascending, false);
+                else if (specs.SpecsCount > 0)
+                    ImGuiP.TableSetColumnSortDirection(specs.Specs.ColumnIndex, ImGuiSortDirection.None, false);
+                ImGui.TableGetSortSpecs().SpecsDirty = false;
+                installerSortFromToolbar = false;
+            }
+            else if (specs.SpecsDirty)
+            {
+                installerSort = specs.SpecsCount > 0 ? (int)specs.Specs.ColumnUserID - 1 : 0;
+                installerSortDescending = specs.SpecsCount > 0 && specs.Specs.SortDirection == ImGuiSortDirection.Descending;
+                specs.SpecsDirty = false;
+                entries = FilterInstallerEntries();
+            }
+
+            var textHeights = new Dictionary<(string Text, int Column), float>();
+            float TextHeight(string value, int column)
+            {
+                if (!textHeights.TryGetValue((value, column), out var height))
+                    textHeights[(value, column)] = height = MaterialText.Measure(value, false, columnWidths[column]).Y;
+                return height;
+            }
+            var actionHeights = actionLabels.ToDictionary(label => label, label =>
+                Math.Max(metrics.Height, MaterialText.Measure(UiText.T(label)).Y + 2 * metrics.Padding.Y));
+            var cellPadding = ImGui.GetStyle().CellPadding.Y;
+            var rowHeights = new float[entries.Count];
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var entry = entries[index];
+                var nameHeight = Math.Max(28 * scale, MaterialText.Measure(entry.Manifest.Name).Y);
+                var contentHeight = Math.Max(nameHeight, actionHeights[InstallerRowAction(entry)]);
+                if (compactColumns)
                 {
-                ImGui.BeginDisabled(entry.CanInstall && plugin.InstallerOperation?.IsRunning==true);
-                if(InstallerButton(entry.CanInstall?"Install":entry.IsInstalled?"Manage":"View details","table-details"))
-                { if(entry.CanInstall) plugin.RunInstallerAction(InstallerAction.Install,entry.Repository.Url,entry.Manifest.InternalName); else OpenInstallerProfile(entry); }
-                ImGui.EndDisabled();
+                    var sourceWidth = Math.Max(1, columnWidths[0] - 28 * scale - ImGui.GetStyle().ItemSpacing.X);
+                    var sourceHeight = MaterialText.Measure(InstallerCompactSource(entry), false, sourceWidth).Y;
+                    contentHeight = Math.Max(contentHeight, nameHeight + sourceHeight + ImGui.GetStyle().ItemSpacing.Y);
                 }
-                if(MeasureBounds is not null)
+                else
                 {
-                    ImGui.TableSetColumnIndex(0); // Finish the last cell before observing the actual row extent.
+                    var repositoryHeight = TextHeight(entry.Repository.Name, 1);
+                    var authorHeight = TextHeight(entry.Manifest.Author, andAuthor ? 1 : 2);
+                    contentHeight = Math.Max(contentHeight, andAuthor ? repositoryHeight + authorHeight + ImGui.GetStyle().ItemSpacing.Y : Math.Max(repositoryHeight, authorHeight));
+                    contentHeight = Math.Max(contentHeight, TextHeight(InstallerVersion(entry), compatibilityIndex - 1));
+                }
+                contentHeight = Math.Max(contentHeight, TextHeight(CompatibilityState(entry), compatibilityIndex));
+                contentHeight = Math.Max(contentHeight, Math.Max(badgeMetrics.Height, badgeSizes[EntryBadgeLabel(entry)].Y + 2 * badgeMetrics.Padding.Y));
+                rowHeights[index] = Math.Max(rowMinimum, contentHeight + 2 * cellPadding);
+            }
+
+            var uniform = entries.Count > 0 && rowHeights.All(height => height == rowHeights[0]);
+            if (uniform)
+            {
+                using var clipper = new MaterialClipper(entries.Count, rowHeights[0]);
+                while (clipper.Step()) DrawRange(clipper.Start, clipper.End);
+            }
+            else DrawRange(0, entries.Count);
+
+            void DrawRange(int start, int end)
+            {
+                for (var index = start; index < end; index++)
+                {
+                    var entry = entries[index];
+                    ImGui.TableNextRow(ImGuiTableRowFlags.None, rowHeights[index]);
                     unsafe
                     {
-                        var table=ImGuiP.GetCurrentTable();
-                        MeasureBounds("installer-table-row-"+entry.Identity,new(table.OuterRect.Min.X,table.RowPosY1),new(table.OuterRect.Max.X,table.RowPosY2));
+                        var table = ImGuiP.GetCurrentTable();
+                        var clip = ImGuiP.GetCurrentWindow().InnerClipRect;
+                        if (!uniform && (table.RowPosY2 < clip.Min.Y - rowHeights[index] || table.RowPosY1 > clip.Max.Y + rowHeights[index]))
+                            continue;
+                        MeasureBounds?.Invoke("installer-table-reserved-" + entry.Identity,
+                            new Vector2(table.OuterRect.Min.X, table.RowPosY1), new Vector2(table.OuterRect.Max.X, table.RowPosY2));
                     }
-                }
-                ImGui.PopID();
+
+                    ImGui.PushID(entry.Identity);
+                    if (ImGui.TableSetColumnIndex(0))
+                        DrawInstallerTableName(entry, discoverLayout, compactColumns);
+                    if (!compactColumns)
+                    {
+                        if (ImGui.TableSetColumnIndex(1))
+                        {
+                            MaterialText.TextWrapped(entry.Repository.Name);
+                            if (andAuthor)
+                                DrawInstallerTableSecondary(entry.Manifest.Author);
+                        }
+                        if (!andAuthor && ImGui.TableSetColumnIndex(2))
+                            MaterialText.TextWrapped(entry.Manifest.Author);
+                        if (ImGui.TableSetColumnIndex(compatibilityIndex - 1))
+                            MaterialText.TextWrapped(InstallerVersion(entry));
+                    }
+                    if (ImGui.TableSetColumnIndex(stateIndex))
+                    {
+                        DrawEntryBadge(entry);
+                        MeasureBounds?.Invoke("installer-state-" + entry.Identity, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+                    }
+                    if (ImGui.TableSetColumnIndex(compatibilityIndex))
+                    {
+                        using var assessment = new MaterialStyleScope();
+                        if (discoverLayout && entry.Compatibility is { IsAssessable: true } row)
+                            assessment.Color(ImGuiCol.Text, GetAssessmentColor(row));
+                        MaterialText.TextWrapped(CompatibilityState(entry));
+                    }
+                    if (ImGui.TableSetColumnIndex(actionIndex))
+                    {
+                        ImGui.BeginDisabled(entry.CanInstall && plugin.InstallerOperation?.IsRunning == true);
+                        if (InstallerButton(InstallerRowAction(entry), "table-details"))
+                        {
+                            if (entry.CanInstall) plugin.RunInstallerAction(InstallerAction.Install, entry.Repository.Url, entry.Manifest.InternalName);
+                            else OpenInstallerProfile(entry);
+                        }
+                        ImGui.EndDisabled();
+                    }
+                    if (MeasureBounds is not null)
+                    {
+                        ImGui.TableSetColumnIndex(0);
+                        unsafe
+                        {
+                            var table = ImGuiP.GetCurrentTable();
+                            MeasureBounds("installer-table-row-" + entry.Identity,
+                                new Vector2(table.OuterRect.Min.X, table.RowPosY1), new Vector2(table.OuterRect.Max.X, table.RowPosY2));
+                        }
+                    }
+                    ImGui.PopID();
                 }
             }
             ImGui.EndTable();
         }
-        var selected=(highlightedInstaller is null?null:entries.FirstOrDefault(e=>MatchesBrowseAnchor(e,highlightedInstaller)))??entries.FirstOrDefault();
-        if(selected is not null)
+
+        if (discoverLayout)
+            return;
+        var selected = (highlightedInstaller is null ? null : entries.FirstOrDefault(e => MatchesBrowseAnchor(e, highlightedInstaller))) ?? entries.FirstOrDefault();
+        if (selected is not null)
         {
-            using var summary=InstallerSurface("InstallerSelection",new(-1,86),MaterialElevation.Low,outline:true,padding:10,radius:8);
-            if(ImGui.BeginTable("Selection",2,ImGuiTableFlags.SizingStretchProp))
+            using var summary = InstallerSurface("InstallerSelection", new Vector2(-1, 86), MaterialElevation.Low, outline: true, padding: 10, radius: 8);
+            if (ImGui.BeginTable("Selection", 2, ImGuiTableFlags.SizingStretchProp))
             {
-                ImGui.TableSetupColumn("Name",ImGuiTableColumnFlags.WidthStretch,2);
-                ImGui.TableSetupColumn("Action",ImGuiTableColumnFlags.WidthStretch,1);
-                ImGui.TableNextRow(); ImGui.TableSetColumnIndex(0);
-                using(UiText.Font(UiFontRole.BodyStrong)) MaterialText.Text(selected.Manifest.Name);
+                ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch, 2);
+                ImGui.TableSetupColumn("Action", ImGuiTableColumnFlags.WidthStretch, 1);
+                ImGui.TableNextRow();
+                ImGui.TableSetColumnIndex(0);
+                using (UiText.Font(UiFontRole.BodyStrong)) MaterialText.Text(selected.Manifest.Name);
                 MaterialText.TextWrapped(EntryState(selected));
                 ImGui.TableSetColumnIndex(1);
-                if(InstallerButton("View details","selection-details",size:new(-1,0),trailing:MaterialIcon.ArrowRight)) OpenInstallerProfile(selected);
+                if (InstallerButton("View details", "selection-details", size: new Vector2(-1, 0), trailing: MaterialIcon.ArrowRight))
+                    OpenInstallerProfile(selected);
                 ImGui.EndTable();
             }
         }
     }
+
+    private void DrawInstallerTableName(InstallerEntry entry, bool discoverLayout, bool compactColumns)
+    {
+        var iconSize = new Vector2(28 * MaterialTheme.Metrics.Scale);
+        if (ImGui.IsRectVisible(iconSize))
+            DrawInstallerIcon(entry, ImGui.GetCursorScreenPos(), iconSize.X);
+        ImGui.Dummy(iconSize);
+        ImGui.SameLine();
+        ImGui.BeginGroup();
+        if (UiGui.Selectable("details", highlightedInstaller == entry.Identity, entry.Manifest.Name))
+        {
+            if (discoverLayout) OpenInstallerProfile(entry);
+            else highlightedInstaller = entry.Identity;
+        }
+        if (ImGui.IsItemHovered())
+            MaterialText.SetTooltip(entry.Manifest.Name + "\n" + entry.Manifest.Description);
+        if (compactColumns)
+            DrawInstallerTableSecondary(InstallerCompactSource(entry));
+        ImGui.EndGroup();
+    }
+
+    private static void DrawInstallerTableSecondary(string text)
+    {
+        using var style = new MaterialStyleScope();
+        style.Color(ImGuiCol.Text, MaterialTheme.Current.Colors.OnSurfaceVariant);
+        MaterialText.TextWrapped(text);
+    }
+
+    private static string InstallerVersion(InstallerEntry entry)
+    {
+        if (entry.Installed is not { } installed)
+            return entry.Manifest.Version;
+        var current = installed.Runtime.Version;
+        return entry.HasUpdate && installed.UpdateVersion is { } target && target != current
+            ? $"{current} → {target}" : current.ToString();
+    }
+
+    private static string InstallerCompactSource(InstallerEntry entry) => entry.Repository.Name + " · " + InstallerVersion(entry);
+
+    private static string InstallerRowAction(InstallerEntry entry) => entry.CanInstall ? "Install" : entry.IsInstalled ? "Manage" : "View details";
 
     private void OpenInstallerProfile(InstallerEntry entry)
     { selectedInstaller=entry.Identity; galleryIndex=0; profileSourceHeight=0; pendingRemoval=null; resetInstallerContentScroll=true; installerMedia?.Clear(); }

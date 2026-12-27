@@ -167,13 +167,13 @@ internal static class InstallerUiTests
                 if(name=="profile-pin-author") renderedProfileAuthors++;
                 if(name=="profile-source-surface") profileSurfaceBottom=max.Y;
                 if(name=="profile-source-content") { profileContentBottom=max.Y;layoutMilliseconds=clock.Elapsed.TotalMilliseconds; }
-                if(name is "installer-browse" or "installer-column-Plugin")
+                if(name is "installer-browse" or "installer-column-Plugin" or "installer-column-Plugin / source")
                 {
                     layoutMilliseconds=clock.Elapsed.TotalMilliseconds;
                     if(requestedScroll is { } scroll) { ImGui.SetScrollY(scroll);requestedScroll=null; }
-                    if(name=="installer-column-Plugin") { tableScroll=ImGui.GetScrollY();tableScrollMax=ImGui.GetScrollMaxY(); }
+                    if(name!="installer-browse") { tableScroll=ImGui.GetScrollY();tableScrollMax=ImGui.GetScrollMaxY(); }
                 }
-                if(name=="installer-column-Author") authorHeader=(min,max);
+                if(name=="installer-column-Repository / author") authorHeader=(min,max);
                 if(name=="category-track-Dalamud")
                 {
                     if(scrollCategories) { ImGui.SetScrollX(ImGui.GetScrollMaxX());scrollCategories=false; }
@@ -283,6 +283,7 @@ internal static class InstallerUiTests
             }
             }
             typeof(MainWindow).GetField("categoriesExpanded",categoryFlags)!.SetValue(main,true);
+            typeof(MainWindow).GetField("discoverFiltersExpanded",categoryFlags)!.SetValue(main,true);
             focusCategories=true;host.Frame(Draw);
             ImGui.GetIO().AddKeyEvent(ImGuiKey.End,true);host.Frame(Draw);ImGui.GetIO().AddKeyEvent(ImGuiKey.End,false);host.Frame(Draw);host.Frame(Draw);
             if(focusedCategory!="category-dalamud-utility") throw new Exception("Category keyboard End did not reach the last dynamic label: "+focusedCategory);
@@ -483,7 +484,7 @@ internal static class InstallerUiTests
         foreach(var scenario in cases)
         {
             var (language,compact,width,height,scale,accent,suffix)=scenario;
-            if(lcars && Environment.GetEnvironmentVariable("BOTOLOGY_VISUAL_CASE") is { Length:>0 } selected
+            if(Environment.GetEnvironmentVariable("BOTOLOGY_VISUAL_CASE") is { Length:>0 } selected
                 && !selected.Split(',').Contains(language+"/"+(suffix.Length==0?"installer":suffix),StringComparer.Ordinal)) continue;
             using var host=new NativeTestContext(width,height,scale,language);
             using var icon=new BotologyOriginalIcon(host);
@@ -529,7 +530,8 @@ internal static class InstallerUiTests
             backend.Installer=InstallerCatalog.Merge(new([new(InstallerCatalog.OfficialRepository,"Dalamud",true,true,true,"Success"),
                     new(failedSource,"states.invalid",true,true,false,"Fail"),new(disabledSource,"states.invalid",true,false,false,"Success")],
                 manifests.Where(m=>(m.RepositoryUrl==InstallerCatalog.OfficialRepository && m.InternalName!="StateRefresh") || m.RepositoryUrl==failedSource).ToArray(),
-                [new(errorRuntime,source,"LoadError"),new(loaded,source,"Loaded"),new(updating,source,"Unloaded"),new(outdated,source,"Unloaded",IsOutdated:true)],true,false),manifests,
+                [new(errorRuntime,source,"LoadError"),new(loaded,source,"Loaded"),new(updating,source,"Unloaded") { UpdateVersion = new Version(1, 1) },
+                 new(outdated,source,"Unloaded",IsOutdated:true)],true,false),manifests,
                 [new("fixture0","DOH/L Content Bots","Plugin 00",["Fixture0"],""),new("fixture1","DOH/L Content Bots","Plugin 01",["Fixture1"],""),new("fixture4","Housing","Plugin 04",["Fixture4"],"")],
                 [new(rule,loaded,new(AssessmentSeverity.Yellow,"Fixture warning.","Fixture details."),false)]);
             backend.Configuration.PinnedRepositories=[source,"invalid"];
@@ -1083,17 +1085,38 @@ internal static class InstallerUiTests
             Click("view-table");
             ImGui.GetIO().AddMousePosEvent(-100,-100);host.Frame(Draw);
             if(language is "en" or "ru") SavePreview(Path.Combine(output,language+"-"+(compact?"table-compact.png":"table-regular.png")),host);
+            if (bounds.ContainsKey("installer-column-Author") || bounds.ContainsKey("category-surface")
+                || !bounds.ContainsKey("discover-filters") || !bounds.ContainsKey("installer-column-Action"))
+                throw new Exception("Discover did not show the merged table and its collapsed Filters control.");
+            if (suffix == "reference" && (!bounds.ContainsKey("installer-column-Plugin / source")
+                || bounds.ContainsKey("installer-column-Version") || bounds["installer-column-Action"].Max.X > contentClip.Max.X + 1))
+                throw new Exception("At minimum width, the compact table did not keep plugin/source and actions in view.");
+            if (suffix == "reference" && bounds.Any(pair => pair.Key.StartsWith("installer-state-", StringComparison.Ordinal)
+                && pair.Value.Max.X > bounds["installer-column-State"].Max.X + 1))
+                throw new Exception("At minimum width, an installer state badge was clipped by its column.");
+            Click("discover-filters");
+            if (!bounds.ContainsKey("filter-All plugins") || !bounds.ContainsKey("categories-toggle"))
+                throw new Exception("Discover Filters did not expose the existing status and category controls.");
+            Click("discover-filters");
             if(language=="en" && !compact && suffix.Length==0)
             {
-                Click("installer-column-Author");
+                if (!bounds.ContainsKey("installer-column-Repository / author") || !bounds.ContainsKey("installer-column-Version"))
+                    throw new Exception("Wide Discover lost its combined source or separate version column.");
+                Click("InstallerSort");
+                Click("discover-sort-Author");
                 var byAuthor=(IReadOnlyList<InstallerEntry>)typeof(MainWindow).GetMethod("FilterInstallerEntries",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(main,null)!;
-                if(byAuthor[0].Manifest.Author!="OtherAuthor") throw new Exception("Native author sorting lost its column identity.");
+                if(byAuthor[0].Manifest.Author!="OtherAuthor") throw new Exception("Author sorting was lost after merging source columns.");
                 Click("installer-column-Plugin");
             }
-            Click("pins-toggle");
-            ImGui.GetIO().AddMousePosEvent(-100,-100);host.Frame(Draw);
-            if(language is "en" or "ru") SavePreview(Path.Combine(output,language+"-"+(compact?"table-compact-expanded.png":"table-regular-expanded.png")),host);
-            Click("pins-toggle");
+            if (bounds.ContainsKey("pins-toggle"))
+            {
+                Click("pins-toggle");
+                if (!bounds.ContainsKey("repo-pin-" + source) || !bounds.ContainsKey("nav-Pinned sources"))
+                    throw new Exception("The narrow source disclosure lost a pinned source or Manage pins.");
+                Click("pins-toggle");
+            }
+            else if (!bounds.ContainsKey("repo-pin-" + source))
+                throw new Exception("The wide source row lost a pinned source.");
             if(backend.Actions.Count!=0) throw new Exception("View switching dispatched an action.");
             Click("view-cards"); Click("details-0");
             WaitForPreview(still,true);
@@ -1337,7 +1360,7 @@ internal static class InstallerUiTests
             var nativeLocal=new { InternalName="ChannelFixture",IsThirdParty=false,IsDev=false,IsTesting=false,IsBanned=false,State="Unloaded",
                 Manifest=new { InstalledFromUrl=source,ScheduledForDeletion=false } };
             var nativeManifest=new { InternalName=nativeLocal.InternalName,Name="Channel fixture",SourceRepo=nativeRepo,
-                DalamudApiLevel=channel.Stable,TestingDalamudApiLevel=channel.Testing };
+                DalamudApiLevel=channel.Stable,TestingDalamudApiLevel=channel.Testing, AssemblyVersion="1.1", TestingAssemblyVersion="2.0" };
             var manager=new { Repos=new[]{nativeRepo},AvailablePlugins=new[]{nativeManifest},PluginsReady=true,ReposReady=true,SafeMode=false,
                 UpdatablePlugins=new[]{new { InstalledPlugin=nativeLocal,UpdateManifest=nativeManifest,UseTesting=channel.UseTesting }} };
             var runtime=new PluginRuntimeState(nativeLocal.InternalName,nativeLocal.InternalName,new(1,0),false,true,null,null,nativeLocal,null,null,null);
@@ -1346,6 +1369,8 @@ internal static class InstallerUiTests
             var description=$"stable {channel.Stable}, testing {channel.Testing}, UseTesting {channel.UseTesting}, LCARS {lcars}";
             if(entry.CanUpdate!=channel.Eligible || (entry with { Installed=null }).CanInstall!=(channel.Stable==15))
                 throw new Exception("Captured update/stable Install gates disagree with native channels: "+description);
+            if (entry.Installed?.UpdateVersion != new Version(channel.UseTesting ? "2.0" : nativeManifest.AssemblyVersion))
+                throw new Exception("Installer update version differs from the selected native channel: " + description);
             Settle();
             visible=(IReadOnlyList<InstallerEntry>)typeof(MainWindow).GetMethod("FilterInstallerEntries",flags)!.Invoke(main,null)!;
             if(visible.Count!=(channel.Stable==15?1:0)) throw new Exception("Default API filtering must retain stable manifest semantics: "+description);

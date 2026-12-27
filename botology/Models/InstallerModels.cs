@@ -44,6 +44,7 @@ public sealed record InstallerInstalledPlugin(
     bool ScheduledForDeletion = false)
 {
     public int? UpdateApiLevel { get; init; }
+    public Version? UpdateVersion { get; init; }
 }
 
 public sealed record InstallerHostSnapshot(
